@@ -1,0 +1,509 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AppState, Dimensions, Image, type ScrollViewInstance, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView,
+  Share, StyleSheet, Text, TextInput, View,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import { C } from './theme';
+import { Lock } from './Lock';
+import { SONGS } from './songs';
+import { Approval, call, deviceCode, register, State } from './api';
+import {
+  PANEL_HOME, PANEL_LIBRARY, PANEL_STATS, PLAYER_PAGE, STREAM_URL, Slot, Stats,
+  clock, langOf, mmss, nameOf, nowPlaying, queue, stats,
+} from './station';
+import { updateInstall, updateStart, updateStatus } from '../modules/moxx-updater';
+
+const BUILD = Number(Constants.expoConfig?.extra?.build ?? 1);
+const UPDATE_LIST = 'https://github.com/fibracoptyltd/moxx-control/releases/latest/download/manifest.json';
+const LOCK_AFTER = 5 * 60 * 1000;
+const TABS: { name: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }[] = [
+  { name: 'Home', icon: 'home-variant' },
+  { name: 'Music', icon: 'music-note' },
+  { name: 'Audience', icon: 'account-group' },
+  { name: 'Inbox', icon: 'message-text' },
+  { name: 'More', icon: 'dots-horizontal-circle' },
+];
+const TOPICS = ['News', 'WhatsApp', 'Adverts', 'Sponsors', 'Songs', 'Ideas'];
+const AF = SONGS.filter((x) => x[2] === 'AF').length;
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="light" />
+      <Root />
+    </SafeAreaProvider>
+  );
+}
+
+function Root() {
+  const [open, setOpen] = useState(false);
+  const away = useRef(0);
+  useEffect(() => {
+    const s = AppState.addEventListener('change', (a) => {
+      if (a !== 'active') { if (!away.current) away.current = Date.now(); return; }
+      if (away.current && Date.now() - away.current > LOCK_AFTER) setOpen(false);
+      away.current = 0;
+    });
+    return () => s.remove();
+  }, []);
+  const onOpen = useCallback(() => setOpen(true), []);
+  if (!open) return <Lock onOpen={onOpen} />;
+  return <Main onLock={() => setOpen(false)} />;
+}
+
+function Main({ onLock }: { onLock: () => void }) {
+  const insets = useSafeAreaInsets();
+  const W = Dimensions.get('window').width;
+  const pager = useRef<ScrollViewInstance>(null);
+  const [page, setPage] = useState(0);
+  const [st, setSt] = useState<Stats | null>(null);
+  const [cur, setCur] = useState<Slot | null>(null);
+  const [live, setLive] = useState<'ok' | 'off' | 'wait'>('wait');
+  const [now, setNow] = useState(Date.now());
+  const [approval, setApproval] = useState<Approval | null>(null);
+  const [code, setCode] = useState('');
+  const [data, setData] = useState<State | null>(null);
+  const [topic, setTopic] = useState('News');
+  const [newer, setNewer] = useState<string | null>(null);
+  const logged = useRef('');
+
+  // Live station data every 15 seconds.
+  const pull = useCallback(async () => {
+    try {
+      const [a, b] = await Promise.all([stats(), nowPlaying()]);
+      setSt(a);
+      setCur(b);
+      setLive('ok');
+      const key = `${a.peak}-${a.uniq}`;
+      if (logged.current !== key) {
+        logged.current = key;
+        call('traffic', { peak: a.peak, uniq: a.uniq }).catch(() => undefined);
+      }
+    } catch {
+      setLive('off');
+    }
+  }, []);
+  useEffect(() => {
+    pull();
+    const t = setInterval(pull, 15000);
+    const c = setInterval(() => setNow(Date.now()), 1000);
+    return () => { clearInterval(t); clearInterval(c); };
+  }, [pull]);
+
+  // This phone's approval, then the inbox, sponsors and history.
+  const load = useCallback(async () => {
+    const a = await register(`${Platform.OS} ${Platform.Version}`);
+    setApproval(a);
+    if (a !== 'approved') return;
+    try {
+      const s = await call<State>('state');
+      setData(s);
+      AsyncStorage.setItem('moxx.state', JSON.stringify(s)).catch(() => undefined);
+    } catch { /* keep what we have */ }
+  }, []);
+  useEffect(() => {
+    deviceCode().then(setCode);
+    AsyncStorage.getItem('moxx.state').then((v) => { if (v) setData(JSON.parse(v)); }).catch(() => undefined);
+    load();
+    const t = setInterval(load, 60000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  // Is there a newer version?
+  useEffect(() => {
+    fetch(`${UPDATE_LIST}?x=${Date.now()}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((m) => { if (Number(m.version) > BUILD) setNewer(String(m.version)); })
+      .catch(() => undefined);
+  }, []);
+
+  // The item playing now. If the list is a little behind, move it forward on our own clock.
+  const q = useMemo(() => {
+    if (!cur) return [] as Slot[];
+    let list = queue(cur, 70);
+    while (list.length > 1 && list[1].start <= now) list = list.slice(1);
+    return list;
+  }, [cur, now]);
+
+  const go = (i: number) => {
+    pager.current?.scrollTo({ x: i * W, animated: true });
+    setPage(i);
+  };
+
+  const pages = [
+    <HomePage key="h" st={st} q={q} now={now} live={live} />,
+    <MusicPage key="m" q={q} onAsk={() => { setTopic('Songs'); go(3); }} />,
+    <AudiencePage key="a" st={st} data={data} />,
+    <InboxPage key="i" data={data} approval={approval} code={code} topic={topic} setTopic={setTopic} reload={load} />,
+    <MorePage key="o" data={data} approval={approval} newer={newer} onLock={onLock} reload={load} />,
+  ];
+
+  return (
+    <View style={[s.app, { paddingTop: insets.top }]}>
+      {newer ? (
+        <Pressable style={s.update} onPress={() => go(4)}>
+          <MaterialCommunityIcons name="download-circle" size={20} color={C.cyk} />
+          <Text style={s.updateText}>New MOXX Control ready. Tap to update.</Text>
+        </Pressable>
+      ) : null}
+      <ScrollView
+        ref={pager}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / W))}
+        keyboardShouldPersistTaps="handled"
+      >
+        {pages.map((p, i) => <View key={i} style={{ width: W, flex: 1 }}>{p}</View>)}
+      </ScrollView>
+      <View style={[s.tabs, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+        {TABS.map((t, i) => (
+          <Pressable key={t.name} style={s.tab} onPress={() => go(i)} accessibilityLabel={t.name}>
+            <MaterialCommunityIcons name={t.icon} size={24} color={page === i ? C.cy : C.mute} />
+            <Text style={[s.tabText, page === i && { color: C.cy }]}>{t.name}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/* ---------- small parts ---------- */
+
+const Tag = ({ l }: { l: string }) => (
+  <Text style={[s.tag, l === 'ID' && { borderColor: C.or, color: C.or }]}>{l === 'SURF' ? 'SURF' : l}</Text>
+);
+const Btn = ({ label, onPress, cy, icon }: { label: string; onPress: () => void; cy?: boolean; icon?: keyof typeof MaterialCommunityIcons.glyphMap }) => (
+  <Pressable onPress={onPress} style={({ pressed }) => [s.btn, cy && s.btnCy, pressed && { opacity: 0.7 }]}>
+    {icon ? <MaterialCommunityIcons name={icon} size={20} color={cy ? C.cyk : C.ink} /> : null}
+    <Text style={[s.btnText, cy && { color: C.cyk }]}>{label}</Text>
+  </Pressable>
+);
+const Head = ({ title, sub }: { title: string; sub?: string }) => (
+  <View style={{ marginBottom: 10 }}>
+    <Text style={s.h2}>{title}</Text>
+    {sub ? <Text style={s.small}>{sub}</Text> : null}
+  </View>
+);
+const Row = ({ it, now }: { it: Slot; now?: boolean }) => (
+  <View style={[s.row, it.id ? { borderColor: C.or } : null, now && { borderColor: C.cy }]}>
+    <Text style={s.rowTime}>{now ? 'NOW' : clock(it.start)}</Text>
+    <Text style={[s.rowName, it.id ? { color: C.or } : null]} numberOfLines={1}>
+      {it.id ? nameOf(it) : `${String(it.song).padStart(2, '0')} ${nameOf(it)}`}
+    </Text>
+    <Tag l={langOf(it)} />
+    <Text style={s.rowLen}>{mmss(it.len)}</Text>
+  </View>
+);
+
+/* ---------- pages ---------- */
+
+function HomePage({ st, q, now, live }: { st: Stats | null; q: Slot[]; now: number; live: string }) {
+  const player = useAudioPlayer(null);
+  const ps = useAudioPlayerStatus(player);
+  const [on, setOn] = useState(false);
+  const toggle = async () => {
+    if (on) { player.pause(); setOn(false); return; }
+    await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true }).catch(() => undefined);
+    player.replace({ uri: STREAM_URL });
+    player.play();
+    setOn(true);
+  };
+  const c = q[0];
+  const done = c ? Math.min(c.len, (now - c.start) / 1000) : 0;
+  return (
+    <View style={s.page}>
+      <View style={s.hero}>
+        <Image source={require('../assets/logo.png')} style={s.heroLogo} resizeMode="contain" />
+        <View style={[s.chip, { borderColor: st?.onAir ? C.cy : C.red }]}>
+          <View style={[s.chipDot, { backgroundColor: st?.onAir ? C.cy : C.red }]} />
+          <Text style={[s.chipText, { color: st?.onAir ? C.cy : C.red }]}>
+            {live === 'wait' ? 'CHECKING' : st?.onAir ? 'ON AIR' : 'OFF AIR'}
+          </Text>
+        </View>
+      </View>
+      <View style={s.card}>
+        <Text style={s.label}>NOW PLAYING</Text>
+        {c ? (
+          <>
+            <Text style={s.now} numberOfLines={2}>{c.id ? nameOf(c) : nameOf(c)}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <Tag l={langOf(c)} />
+              {!c.id ? <Text style={s.small}>Song {String(c.song).padStart(2, '0')} of {SONGS.length}</Text> : null}
+            </View>
+            <View style={s.bar}><View style={[s.fill, { width: `${(done / c.len) * 100}%` }]} /></View>
+            <View style={s.between}>
+              <Text style={s.small}>{mmss(done)}</Text>
+              <Text style={s.small}>{mmss(c.len)}</Text>
+            </View>
+          </>
+        ) : (
+          <Text style={s.small}>{live === 'off' ? 'Can not reach the station right now.' : 'Loading...'}</Text>
+        )}
+        <Btn
+          cy
+          icon={on ? 'stop' : 'play'}
+          label={on ? (ps.isBuffering ? 'Connecting...' : 'Stop listening') : 'Listen live'}
+          onPress={toggle}
+        />
+      </View>
+      <View style={s.card}>
+        <Text style={s.label}>UP NEXT</Text>
+        {q.slice(1, 4).map((it, i) => <Row key={i} it={it} />)}
+      </View>
+      <View style={s.tiles}>
+        <View style={s.tile}><Text style={s.big}>{st?.now ?? '-'}</Text><Text style={s.small}>Listening now</Text></View>
+        <View style={s.tile}><Text style={s.big}>{st?.peak ?? '-'}</Text><Text style={s.small}>Peak</Text></View>
+      </View>
+    </View>
+  );
+}
+
+function MusicPage({ q, onAsk }: { q: Slot[]; onAsk: () => void }) {
+  const [pg, setPg] = useState(0);
+  const per = 7;
+  const rows = q.slice(pg * per, pg * per + per);
+  const pages = Math.max(1, Math.ceil(Math.min(q.length, 70) / per));
+  return (
+    <View style={s.page}>
+      <Head title="Music" sub={`${SONGS.length} songs: ${AF} Afrikaans, ${SONGS.length - AF} English. A station ID after every 5 songs.`} />
+      <View style={s.card}>
+        <View style={s.between}>
+          <Text style={s.label}>PLAY QUEUE</Text>
+          <Text style={s.small}>Page {pg + 1} of {pages}</Text>
+        </View>
+        {rows.map((it, i) => <Row key={`${pg}-${i}`} it={it} now={pg === 0 && i === 0} />)}
+        <View style={s.between}>
+          <Btn label="Earlier" icon="chevron-left" onPress={() => setPg(Math.max(0, pg - 1))} />
+          <Btn label="Later" icon="chevron-right" onPress={() => setPg(Math.min(pages - 1, pg + 1))} />
+        </View>
+      </View>
+      <View style={{ gap: 10 }}>
+        <Btn cy icon="message-arrow-right" label="Ask Claude to change the order" onPress={onAsk} />
+        <Btn icon="upload" label="Song library on the station" onPress={() => Linking.openURL(PANEL_LIBRARY)} />
+      </View>
+    </View>
+  );
+}
+
+function AudiencePage({ st, data }: { st: Stats | null; data: State | null }) {
+  const days = [...(data?.traffic ?? [])].reverse();
+  const max = Math.max(1, ...days.map((d) => d.peak));
+  return (
+    <View style={s.page}>
+      <Head title="Audience" sub="Straight from the station, every 15 seconds." />
+      <View style={s.tiles}>
+        <View style={s.tile}><Text style={[s.big, { color: C.cy }]}>{st?.now ?? '-'}</Text><Text style={s.small}>Listening now</Text></View>
+        <View style={s.tile}><Text style={s.big}>{st?.peak ?? '-'}</Text><Text style={s.small}>Peak</Text></View>
+      </View>
+      <View style={s.tiles}>
+        <View style={s.tile}><Text style={s.big}>{st?.uniq ?? '-'}</Text><Text style={s.small}>Different people</Text></View>
+        <View style={s.tile}><Text style={s.big}>{st ? mmss(st.avg) : '-'}</Text><Text style={s.small}>Average listen</Text></View>
+      </View>
+      <View style={s.card}>
+        <Text style={s.label}>PEAK PER DAY</Text>
+        <View style={s.bars}>
+          {days.length ? days.map((d) => (
+            <View key={d.day} style={s.barCol}>
+              <Text style={s.small}>{d.peak}</Text>
+              <View style={[s.barV, { height: 8 + (d.peak / max) * 90 }]} />
+              <Text style={s.small}>{d.day.slice(8, 10)}/{d.day.slice(5, 7)}</Text>
+            </View>
+          )) : <Text style={s.small}>Days show here as they are logged.</Text>}
+        </View>
+      </View>
+      <Btn icon="chart-line" label="Hour by hour on the station" onPress={() => Linking.openURL(PANEL_STATS)} />
+    </View>
+  );
+}
+
+function Pending({ approval, code }: { approval: Approval | null; code: string }) {
+  if (approval === 'approved') return null;
+  return (
+    <View style={[s.card, { borderColor: C.or }]}>
+      <Text style={[s.label, { color: C.or }]}>{approval === 'offline' ? 'NO CONNECTION' : 'THIS PHONE NEEDS APPROVAL'}</Text>
+      <Text style={s.body}>
+        {approval === 'offline'
+          ? 'Can not reach the MOXX database right now. It tries again every minute.'
+          : `Tell Claude in the chat: approve MOXX phone ${code}`}
+      </Text>
+    </View>
+  );
+}
+
+function InboxPage({ data, approval, code, topic, setTopic, reload }: {
+  data: State | null; approval: Approval | null; code: string; topic: string; setTopic: (t: string) => void; reload: () => void;
+}) {
+  const [txt, setTxt] = useState('');
+  const [msg, setMsg] = useState('');
+  const send = async () => {
+    if (!txt.trim()) return;
+    try {
+      await call('add_inbox', { cat: topic, body: txt.trim() });
+      setTxt('');
+      setMsg('Sent. Claude picks it up when you say "check the app".');
+      reload();
+    } catch {
+      setMsg('Not sent. Check the connection and try again.');
+    }
+  };
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={s.page}>
+        <Head title="Inbox" sub="Instructions and ideas for Claude." />
+        <Pending approval={approval} code={code} />
+        <View style={s.chips}>
+          {TOPICS.map((t) => (
+            <Pressable key={t} onPress={() => setTopic(t)} style={[s.topic, topic === t && s.topicOn]}>
+              <Text style={[s.topicText, topic === t && { color: C.cyk }]}>{t}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <TextInput
+          style={s.input}
+          multiline
+          value={txt}
+          onChangeText={setTxt}
+          placeholder={`Your ${topic.toLowerCase()} instruction for Claude`}
+          placeholderTextColor={C.mute}
+        />
+        <Btn cy icon="send" label="Send to Claude" onPress={send} />
+        {msg ? <Text style={s.small}>{msg}</Text> : null}
+        <View style={[s.card, { flex: 1 }]}>
+          <Text style={s.label}>LATEST</Text>
+          {(data?.inbox ?? []).slice(0, 3).map((m) => (
+            <View key={m.id} style={s.msgRow}>
+              <View style={s.between}>
+                <Text style={s.tag}>{m.cat}</Text>
+                <Text style={[s.small, { color: m.status === 'Answered' ? C.cy : C.or }]}>{m.status}</Text>
+              </View>
+              <Text style={s.body} numberOfLines={2}>{m.body}</Text>
+              {m.reply ? <Text style={[s.small, { color: C.cy }]} numberOfLines={2}>Claude: {m.reply}</Text> : null}
+            </View>
+          ))}
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function MorePage({ data, approval, newer, onLock, reload }: {
+  data: State | null; approval: Approval | null; newer: string | null; onLock: () => void; reload: () => void;
+}) {
+  const [name, setName] = useState('');
+  const [contact, setContact] = useState('');
+  const [idea, setIdea] = useState('');
+  const [msg, setMsg] = useState('');
+  const [up, setUp] = useState(updateStatus());
+  useEffect(() => {
+    if (up.state !== 'downloading') return;
+    const t = setInterval(() => setUp(updateStatus()), 500);
+    return () => clearInterval(t);
+  }, [up.state]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (a) => {
+      if (a === 'active' && updateStatus().state === 'need_permission') updateInstall();
+    });
+    return () => sub.remove();
+  }, []);
+  const addSponsor = async () => {
+    if (!name.trim()) { setMsg('Type the sponsor name first.'); return; }
+    try {
+      await call('add_sponsor', { name: name.trim(), contact: contact.trim(), idea: idea.trim() });
+      setName(''); setContact(''); setIdea('');
+      setMsg('Sponsor lead saved.');
+      reload();
+    } catch {
+      setMsg(approval === 'approved' ? 'Not saved. Try again.' : 'This phone still needs approval.');
+    }
+  };
+  const update = () => {
+    if (up.state === 'ready' || up.state === 'need_permission' || up.state === 'installing') updateInstall();
+    else { updateStart(UPDATE_LIST); setUp({ ...up, state: 'downloading', progress: 0 }); }
+  };
+  const upLine =
+    up.state === 'downloading' ? `Downloading ${up.progress}%`
+    : up.state === 'need_permission' ? 'Turn on "Allow from this source", then press back.'
+    : up.state === 'installing' ? 'Tap "Update" on the Android screen.'
+    : up.state === 'failed' ? `Could not finish: ${up.error}`
+    : newer ? `Version ${newer} is ready. You have ${BUILD}.` : `You have the latest version (${BUILD}).`;
+  return (
+    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <Head title="More" />
+      <View style={s.card}>
+        <Text style={s.label}>STATION</Text>
+        <View style={s.tiles}>
+          <Btn icon="power" label="Start or stop" onPress={() => Linking.openURL(PANEL_HOME)} />
+          <Btn icon="share-variant" label="Share player" onPress={() => Share.share({ message: `Listen to MOXX Radio: ${PLAYER_PAGE}` })} />
+        </View>
+      </View>
+      <View style={s.card}>
+        <Text style={s.label}>SPONSOR LEAD ({data?.sponsors.length ?? 0} saved)</Text>
+        <TextInput style={s.field} value={name} onChangeText={setName} placeholder="Business name" placeholderTextColor={C.mute} />
+        <TextInput style={s.field} value={contact} onChangeText={setContact} placeholder="Contact person or number" placeholderTextColor={C.mute} />
+        <TextInput style={s.field} value={idea} onChangeText={setIdea} placeholder="Idea, for example a weekend surf report" placeholderTextColor={C.mute} />
+        <Btn icon="handshake" label="Save sponsor" onPress={addSponsor} />
+        {msg ? <Text style={s.small}>{msg}</Text> : null}
+      </View>
+      <View style={s.card}>
+        <Text style={s.label}>APP</Text>
+        <Text style={s.small}>{upLine}</Text>
+        <View style={s.tiles}>
+          <Btn cy icon="download" label={up.state === 'downloading' ? `${up.progress}%` : 'Update'} onPress={update} />
+          <Btn icon="lock" label="Lock now" onPress={onLock} />
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+const s = StyleSheet.create({
+  app: { flex: 1, backgroundColor: C.bg },
+  page: { flexGrow: 1, padding: 16, gap: 12 },
+  update: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: C.cy, paddingVertical: 8, paddingHorizontal: 14 },
+  updateText: { color: C.cyk, fontWeight: '700' },
+  hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#1a0f2e', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: C.pu },
+  heroLogo: { width: 150, height: 44 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  chipDot: { width: 8, height: 8, borderRadius: 4 },
+  chipText: { fontWeight: '800', fontSize: 12, letterSpacing: 1 },
+  card: { backgroundColor: C.panel, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 14, gap: 8 },
+  label: { color: C.mute, fontSize: 12, fontWeight: '700', letterSpacing: 1.2 },
+  now: { color: C.ink, fontSize: 24, fontWeight: '800' },
+  bar: { height: 6, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden', marginTop: 4 },
+  fill: { height: 6, backgroundColor: C.cy },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  small: { color: C.mute, fontSize: 13 },
+  body: { color: C.ink, fontSize: 15 },
+  big: { color: C.ink, fontSize: 30, fontWeight: '800' },
+  h2: { color: C.ink, fontSize: 32, fontWeight: '800' },
+  tag: { color: '#d8b4ff', borderColor: C.pu, borderWidth: 1, borderRadius: 999, paddingHorizontal: 7, fontSize: 11, fontWeight: '700', overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, borderLeftWidth: 3, borderColor: C.pu, paddingLeft: 8, paddingVertical: 5 },
+  rowTime: { color: C.mute, width: 42, fontSize: 13, fontWeight: '700' },
+  rowName: { color: C.ink, flex: 1, fontSize: 15 },
+  rowLen: { color: C.mute, fontSize: 12, width: 36, textAlign: 'right' },
+  tiles: { flexDirection: 'row', gap: 12 },
+  tile: { flex: 1, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 14, alignItems: 'center' },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', minHeight: 140 },
+  barCol: { alignItems: 'center', gap: 4 },
+  barV: { width: 24, borderRadius: 6, backgroundColor: C.pu },
+  btn: { flex: 1, flexDirection: 'row', gap: 8, minHeight: 48, borderRadius: 12, borderWidth: 2, borderColor: C.pu, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  btnCy: { backgroundColor: C.cy, borderColor: C.cy },
+  btnText: { color: C.ink, fontWeight: '700', fontSize: 15 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  topic: { borderWidth: 1.5, borderColor: C.pu, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  topicOn: { backgroundColor: C.cy, borderColor: C.cy },
+  topicText: { color: C.ink, fontWeight: '600' },
+  input: { minHeight: 90, maxHeight: 130, backgroundColor: C.panel2, borderRadius: 12, borderWidth: 1, borderColor: C.line, color: C.ink, padding: 12, fontSize: 16, textAlignVertical: 'top' },
+  field: { backgroundColor: C.panel2, borderRadius: 12, borderWidth: 1, borderColor: C.line, color: C.ink, paddingHorizontal: 12, minHeight: 46, fontSize: 16 },
+  msgRow: { borderTopWidth: 1, borderColor: C.line, paddingTop: 8, gap: 4 },
+  tab: { flex: 1, alignItems: 'center', gap: 2, paddingTop: 8 },
+  tabText: { color: C.mute, fontSize: 11, fontWeight: '600' },
+  tabs: { flexDirection: 'row', backgroundColor: C.panel, borderTopWidth: 1, borderColor: C.line },
+});

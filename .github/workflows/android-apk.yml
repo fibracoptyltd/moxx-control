@@ -1,0 +1,53 @@
+name: Build MOXX Control Android app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Create Android project
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --no-build-cache -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+      - name: Name the APK and write the update list
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/MOXX-Control.apk
+          sum=$(sha256sum out/MOXX-Control.apk | cut -d' ' -f1)
+          printf '{"version":"%s","apk":"https://github.com/%s/releases/download/v%s/MOXX-Control.apk","sha256":"%s"}\n' \
+            "$BUILD_NUMBER" "$GITHUB_REPOSITORY" "$BUILD_NUMBER" "$sum" > out/manifest.json
+          cat out/manifest.json
+      - name: Publish the download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: MOXX Control ${{ github.run_number }}
+          make_latest: true
+          files: |
+            out/MOXX-Control.apk
+            out/manifest.json

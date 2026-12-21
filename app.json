@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "MOXX Control",
+    "slug": "moxx-control",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0c0d13",
+    "splash": { "image": "./assets/adaptive-fg.png", "resizeMode": "contain", "backgroundColor": "#0c0d13" },
+    "android": {
+      "package": "za.co.moxx.control",
+      "adaptiveIcon": { "backgroundColor": "#0c0d13", "foregroundImage": "./assets/adaptive-fg.png" },
+      "predictiveBackGestureEnabled": false,
+      "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT", "REQUEST_INSTALL_PACKAGES"]
+    },
+    "plugins": [
+      "expo-status-bar",
+      ["expo-secure-store", {}],
+      ["expo-local-authentication", { "faceIDPermission": "MOXX Control uses your fingerprint to open the app." }],
+      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false }]
+    ]
+  }
+}
