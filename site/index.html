@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOXX Radio · Live from Jeffreys Bay</title>
+<meta name="description" content="MOXX Radio, live from Jeffreys Bay. Afrikaans rock and surf songs, all day. Press play, tap the heart on the songs you love.">
+<meta property="og:title" content="MOXX Radio · Live from Jeffreys Bay">
+<meta property="og:description" content="Afrikaans rock and surf songs, all day. Press play and tap the heart on the songs you love.">
+<meta property="og:image" content="share.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0c0d13">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#0c0d13;--panel:#171823;--panel2:#1f2030;--line:#2b2d3d;--ink:#f3f4f8;--mute:#9ba1b6;--cy:#18e4f0;--pu:#b24cff;--or:#ff8a2b;--cyk:#05262a;--pink:#ff4fa3}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 60% at 50% 0%,#2a1446 0%,var(--bg) 62%) fixed;color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center}
+main{width:100%;max-width:460px;min-height:100%;display:flex;flex-direction:column;gap:12px;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between}
+header img{height:38px}
+.chip{display:flex;align-items:center;gap:6px;border:1.5px solid var(--cy);color:var(--cy);border-radius:999px;padding:3px 10px;font-weight:800;font-size:12px;letter-spacing:1px}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--cy);box-shadow:0 0 8px var(--cy)}
+.chip.off{border-color:var(--or);color:var(--or)}.chip.off i{background:var(--or);box-shadow:none}
+.cover{position:relative;width:100%;aspect-ratio:1;max-height:42vh;margin:0 auto;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 0 40px rgba(178,76,255,.35);background:#111}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover.logo img{object-fit:contain;padding:18%}
+.now{text-align:center}
+.now .lbl{color:var(--mute);font-size:12px;font-weight:700;letter-spacing:1.2px}
+.now h1{margin:2px 0 0;font-size:24px;line-height:1.15;font-weight:800}
+.now .sub{color:var(--mute);font-size:14px}
+.row{display:flex;gap:12px;align-items:center;justify-content:center}
+.play{width:76px;height:76px;border-radius:50%;border:none;background:var(--cy);color:var(--cyk);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 24px rgba(24,228,240,.5)}
+.play svg{width:34px;height:34px}
+.heart{min-width:76px;height:56px;border-radius:999px;border:2px solid var(--pink);background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:16px;cursor:pointer;padding:0 16px}
+.heart svg{width:24px;height:24px;fill:none;stroke:var(--pink);stroke-width:2}
+.heart.on{background:rgba(255,79,163,.15)}.heart.on svg{fill:var(--pink)}
+.heart:disabled{opacity:.35}
+.next{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.next .lbl{color:var(--mute);font-size:12px;font-weight:700;letter-spacing:1.2px}
+.next div.it{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding-top:4px}
+.next div.it span:last-child{color:var(--mute);font-size:13px;white-space:nowrap}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.acts button{min-height:64px;border-radius:14px;border:2px solid var(--pu);background:var(--panel);color:var(--ink);font-weight:600;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+.acts svg{width:22px;height:22px;stroke:var(--cy);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+footer{color:var(--mute);font-size:12px;text-align:center;margin-top:auto}
+footer a{color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--ink);width:min(440px,92vw);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog h2{margin:0 0 4px;font-size:20px}
+dialog p{margin:0 0 10px;color:var(--mute);font-size:14px}
+dialog input,dialog textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;padding:12px;margin-bottom:10px}
+dialog textarea{min-height:110px;resize:vertical}
+dialog label{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--mute);margin-bottom:12px}
+dialog .btns{display:flex;gap:10px}
+dialog .btns button{flex:1;min-height:48px;border-radius:12px;font-weight:700;font-size:16px;cursor:pointer;border:2px solid var(--pu);background:transparent;color:var(--ink)}
+dialog .btns button.go{background:var(--cy);border-color:var(--cy);color:var(--cyk)}
+.msg{min-height:20px;font-size:14px;color:var(--cy)}
+:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo.png" alt="MOXX">
+    <div class="chip" id="chip"><i></i><span id="chipTxt">LIVE</span></div>
+  </header>
+  <div class="cover logo" id="cover"><img id="coverImg" src="logo.png" alt=""></div>
+  <div class="now">
+    <div class="lbl">NOW PLAYING</div>
+    <h1 id="title">MOXX Radio</h1>
+    <div class="sub" id="sub">Live from Jeffreys Bay</div>
+  </div>
+  <div class="row">
+    <button class="heart" id="heart" type="button" aria-label="I love this song"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.4 2.3 4.5 6 4.5c2.3 0 3.6 1.3 4.6 2.7h2.8c1-1.4 2.3-2.7 4.6-2.7 3.7 0 5.6 3.9 4 7.2C19.5 16.4 12 21 12 21z"/></svg><span id="hc">0</span></button>
+    <button class="play" id="play" type="button" aria-label="Play MOXX Radio"><svg id="pIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+    <div style="min-width:76px;text-align:center;color:var(--mute);font-size:13px"><b id="lis" style="color:var(--ink);font-size:20px">-</b><br>listening</div>
+  </div>
+  <div class="next">
+    <div class="lbl">UP NEXT</div>
+    <div id="next"><div class="it"><span>Loading</span><span></span></div></div>
+  </div>
+  <div class="acts">
+    <button type="button" data-k="comment"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Comment</button>
+    <button type="button" data-k="shoutout"><svg viewBox="0 0 24 24"><path d="M3 10v4h4l6 4V6L7 10zM16 8a5 5 0 010 8M19 5a9 9 0 010 14"/></svg>Shoutout</button>
+    <button type="button" data-k="request"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Request</button>
+    <button type="button" data-k="notice"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg>Notice</button>
+  </div>
+  <footer>MOXX Radio · Jeffreys Bay · Share this page with your friends</footer>
+</main>
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h2 id="dT"></h2>
+    <p id="dP"></p>
+    <input id="dName" maxlength="40" placeholder="Your first name" autocomplete="given-name">
+    <textarea id="dBody" maxlength="600"></textarea>
+    <label id="dOkL"><input type="checkbox" id="dOk" style="width:auto;margin:2px 0 0"> <span id="dOkT">MOXX Radio may read my message on air, with my first name only.</span></label>
+    <div class="msg" id="dMsg"></div>
+    <div class="btns"><button value="cancel" type="button" id="dX">Close</button><button class="go" type="button" id="dGo">Send</button></div>
+  </form>
+</dialog>
+<audio id="aud" preload="none"></audio>
+<script>
+const SONGS={"1": ["Rond en rond", "AF"], "2": ["Onder neon lig (Remix)", "AF"], "3": ["Ysterklip", "AF"], "4": ["Erwe van ons Vaders", "AF"], "5": ["Keep It Mellow (Original Mix)", "SURF"], "6": ["Voodoo Surfer (Original Mix)", "SURF"], "7": ["Winter Light (Anthem Synth Mix)", "SURF"], "8": ["Tuisland", "AF"], "9": ["Middernag engine", "AF"], "10": ["Bluewaters braai", "AF"], "11": ["SWD Eagles", "EN"], "12": ["Emerald King (Melodic House Mix)", "SURF"], "13": ["Horizontal Sun (Funk Rock Mix)", "SURF"], "14": ["Onder neon lig", "AF"], "15": ["Ooral oor n braai", "AF"], "16": ["Waterberg vlam", "AF"], "17": ["5050 Compromise (Original Mix)", "SURF"], "18": ["Voodoo Surfer (Funk Stomp Mix)", "SURF"], "19": ["12 Feet of Glass (Deep Club Mix)", "SURF"], "20": ["Wolf Windplaas reuse", "AF"], "21": ["Bok nasie as een", "AF"], "22": ["Steylerville draai", "AF"], "23": ["JBay boom", "AF"], "24": ["Malibu Neon (Tropical House Mix)", "SURF"], "25": ["Lava & Gold (Acoustic House Mix)", "SURF"], "26": ["Keep It Mellow (Chill House Mix)", "SURF"], "27": ["Die Diva van die dorp", "AF"], "28": ["Terminale hart", "AF"], "29": ["Kamer 916", "AF"], "30": ["Emerald King (Indie Surf Rock Mix)", "SURF"], "31": ["Fibraco African anthem", "EN"], "32": ["Falling apart", "EN"], "33": ["Jeffreysbaai my nou", "AF"], "34": ["Parabats", "AF"], "35": ["Wolf Windplaas", "AF"], "36": ["Do you care enough", "EN"], "37": ["People of the Bay (Deep Lounge Mix)", "SURF"], "38": ["Horizontal Sun (Sunset Chill Mix)", "SURF"], "39": ["Engel se gesig", "AF"], "40": ["Ons nasie se held", "AF"], "41": ["Springbokke ons nasie se trots", "AF"], "42": ["Gom wat my hou", "AF"], "43": ["Winter Light (Coastal Pop Mix)", "SURF"], "44": ["Midnight engine", "EN"], "45": ["5050 Compromise (Neon Drive Mix)", "SURF"], "46": ["Donker dans", "AF"], "47": ["Die gevalle magneet", "AF"], "48": ["Die lyn", "AF"], "49": ["Horizontal Sun (Piano Anthem Mix)", "SURF"], "50": ["Emerald King (Heavy Surf Rock Mix)", "SURF"], "51": ["Lava & Gold (After Dark Mix)", "SURF"], "52": ["Bosveld vlam", "AF"], "53": ["Ligpad oor die land", "AF"], "54": ["Landman", "AF"], "55": ["12 Feet of Glass (Synth Pop Mix)", "SURF"], "56": ["Malibu Neon (Indie Pop Mix)", "SURF"], "57": ["Do you care enough (Afri Country)", "EN"], "58": ["Voete op die dash", "AF"], "59": ["SWD Arende", "AF"], "60": ["Gesig in die verby gaan", "AF"], "61": ["Parabats vir altyd", "AF"], "62": ["Emerald King (Slow Blues Mix)", "SURF"], "63": ["Wolf Wind Farm", "EN"]};
+const DB='https://ahbcixfknqgqvmauhnyo.supabase.co', KEY='sb_publishable_WHCnCd1TlqCiFKyoKpLE4w_A_Jim7iB';
+const STREAM='https://pstnet3.shoutcastnet.com:10364/stream';
+const $=i=>document.getElementById(i);
+const ref=(new URLSearchParams(location.search).get('from')||'').replace(/[^a-z0-9_-]/gi,'').slice(0,30);
+let vid='';try{vid=localStorage.getItem('moxxVid')||'';if(!vid){vid=crypto.getRandomValues(new Uint32Array(4)).join('-');localStorage.setItem('moxxVid',vid)}}catch(e){vid='v-'+Math.random().toString(36).slice(2)+Date.now()}
+const call=(action,data={})=>fetch(DB+'/rest/v1/rpc/moxx_listen',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_visitor:vid,p_action:action,p_data:data})}).then(r=>r.ok?r.json():null).catch(()=>null);
+const parse=t=>{const id=/Station ID (\d)/i.exec(t);if(id)return{id:+id[1],song:0};const s=/MOXX\s*-\s*(\d{2})\b/i.exec(t);return s?{id:0,song:+s[1]}:null};
+let cur=null,hearts={},loved={};try{loved=JSON.parse(localStorage.getItem('moxxLoved')||'{}')}catch(e){}
+const day=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'});
+function show(){
+  const c=cur;const cov=$('cover'),img=$('coverImg');
+  if(c&&c.song){const s=SONGS[c.song]||['Song '+c.song,''];$('title').textContent=s[0];$('sub').textContent=s[1]==='AF'?'Afrikaans':s[1]==='SURF'?'Surf':'English';img.src='covers/'+String(c.song).padStart(2,'0')+'.jpg';img.alt=s[0]+' cover';cov.classList.remove('logo')}
+  else{$('title').textContent=c&&c.id?'MOXX Radio':'MOXX Radio';$('sub').textContent='Live from Jeffreys Bay';img.src='logo.png';img.alt='';cov.classList.add('logo')}
+  const h=$('heart');h.disabled=!(c&&c.song);const k=c&&c.song?String(c.song):'';$('hc').textContent=k?(hearts[k]||0):'';h.classList.toggle('on',!!(k&&loved[k+'@'+day()]));
+}
+function nextUp(list){
+  // The order is fixed: songs 1 to 63 in a loop, a station ID after every 5 songs.
+  const out=[];if(!cur)return out;let since=0;
+  for(const p of list.slice(cur.id?1:0)){const x=parse(p.title);if(!x)continue;if(x.id)break;since++}
+  let song=cur.song,id=cur.id;
+  if(id){let last=0;for(const p of list.slice(1)){const x=parse(p.title);if(x&&x.song){last=x.song;break}}song=last%63+1;out.push(song);song=song%63+1;out.push(song);return out}
+  let s=since;for(let i=0;i<2;i++){if(s>=5){out.push(0);s=0}else{song=song%63+1;out.push(song);s++}}
+  return out;
+}
+async function pull(){
+  try{const r=await fetch(DB+'/functions/v1/moxx-now');const j=await r.json();if(j.error)throw 0;
+    $('chip').classList.toggle('off',!j.onAir);$('chipTxt').textContent=j.onAir?'LIVE':'OFF AIR';$('lis').textContent=j.listeners;
+    const top=j.played&&j.played[0];const p=top?parse(top.title):null;const changed=!cur||!p||p.song!==cur.song||p.id!==cur.id;cur=p;
+    if(changed)show();
+    const nx=nextUp(j.played||[]);$('next').innerHTML='';for(const n of nx){const d=document.createElement('div');d.className='it';const a=document.createElement('span'),b=document.createElement('span');if(n){const s=SONGS[n]||['Song '+n,''];a.textContent=s[0];b.textContent=s[1]==='AF'?'Afrikaans':s[1]==='SURF'?'Surf':'English'}else{a.textContent='MOXX Radio station ID';b.textContent=''}d.append(a,b);$('next').append(d)}
+  }catch(e){$('chipTxt').textContent='LIVE';}
+}
+async function loadHearts(){const h=await call('hearts');if(h){hearts=h;show()}}
+$('heart').onclick=async()=>{if(!cur||!cur.song)return;const k=String(cur.song),key=k+'@'+day();if(loved[key])return;loved[key]=1;try{localStorage.setItem('moxxLoved',JSON.stringify(loved))}catch(e){}hearts[k]=(hearts[k]||0)+1;show();const r=await call('heart',{song:cur.song});if(r&&r.count){hearts[k]=r.count;show()}};
+const aud=$('aud');let playing=false;
+const icon=on=>$('pIcon').innerHTML=on?'<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/>':'<path d="M8 5v14l11-7z" fill="currentColor"/>';
+$('play').onclick=()=>{if(playing){aud.pause();aud.removeAttribute('src');aud.load();playing=false;icon(false);$('play').setAttribute('aria-label','Play MOXX Radio');return}aud.src=STREAM+'?t='+Date.now();aud.play().then(()=>{playing=true;icon(true);$('play').setAttribute('aria-label','Stop')}).catch(()=>{playing=false;icon(false)})};
+const FORMS={
+  comment:['Comment on this song','Tell us what you think of the song playing now.','Your comment',true],
+  shoutout:['Send a shoutout','Birthdays, anniversaries, greetings to friends. We read the best ones on air.','Who is it for, and what must we say?',true],
+  request:['Request a song','Which MOXX song do you want to hear?','Song name',false],
+  notice:['Send a community notice','Schools, churches, markets, sports days. Give the date and place, and we announce it in the news until the day.','What, where and when',true]};
+let kind='';
+document.querySelectorAll('.acts button').forEach(b=>b.onclick=()=>{kind=b.dataset.k;const f=FORMS[kind];$('dT').textContent=f[0];$('dP').textContent=f[1];$('dBody').placeholder=f[2];$('dBody').value='';$('dMsg').textContent='';$('dOkL').style.display=f[3]?'flex':'none';$('dOk').checked=false;$('dlg').showModal()});
+$('dX').onclick=()=>$('dlg').close();
+$('dGo').onclick=async()=>{const body=$('dBody').value.trim();if(body.length<2){$('dMsg').textContent='Type your message first.';return}if(FORMS[kind][3]&&!$('dOk').checked){$('dMsg').textContent='Please tick the box so we may read it on air.';return}$('dMsg').textContent='Sending...';const r=await call(kind,{body,name:$('dName').value.trim(),song:kind==='comment'&&cur&&cur.song?cur.song:'',ref});$('dMsg').textContent=r&&r.ok?'Thank you! MOXX Radio got your message.':r&&r.why?'Too many messages for now. Try again later.':'Could not send. Check your connection and try again.';if(r&&r.ok)setTimeout(()=>$('dlg').close(),1600)};
+call('visit',{ref});pull();loadHearts();setInterval(pull,15000);setInterval(loadHearts,60000);
+</script>
+</body>
+</html>
