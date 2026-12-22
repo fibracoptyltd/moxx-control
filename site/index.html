@@ -9,26 +9,26 @@
 <meta property="og:description" content="Afrikaans rock and surf songs, all day. Press play and tap the heart on the songs you love.">
 <meta property="og:image" content="share.jpg">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#0c0d13">
+<meta name="theme-color" content="#2c2e33">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
-:root{--bg:#0c0d13;--panel:#171823;--panel2:#1f2030;--line:#2b2d3d;--ink:#f3f4f8;--mute:#9ba1b6;--cy:#18e4f0;--pu:#b24cff;--or:#ff8a2b;--cyk:#05262a;--pink:#ff4fa3}
+:root{--bg:#2c2e33;--panel:#111214;--panel2:#1b1c20;--line:#000;--ink:#f3f4f8;--mute:#9ba1b6;--cy:#18e4f0;--pu:#b24cff;--or:#ff8a2b;--cyk:#05262a;--pink:#ff4fa3}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{background:radial-gradient(120% 60% at 50% 0%,#2a1446 0%,var(--bg) 62%) fixed;color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center}
+body{background-color:var(--bg);background-image:linear-gradient(115deg,transparent 0 62%,rgba(0,0,0,.55) 62% 66%,transparent 66% 72%,rgba(0,0,0,.35) 72% 73.5%,transparent 73.5%),linear-gradient(115deg,transparent 0 8%,rgba(0,0,0,.45) 8% 14%,transparent 14%),repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 6px);background-attachment:fixed;color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center}
 main{width:100%;max-width:460px;min-height:100%;display:flex;flex-direction:column;gap:12px;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;justify-content:space-between}
-header img{height:38px}
+header img{height:38px;filter:drop-shadow(0 0 6px rgba(24,228,240,.5))}
 .chip{display:flex;align-items:center;gap:6px;border:1.5px solid var(--cy);color:var(--cy);border-radius:999px;padding:3px 10px;font-weight:800;font-size:12px;letter-spacing:1px}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--cy);box-shadow:0 0 8px var(--cy)}
 .chip.off{border-color:var(--or);color:var(--or)}.chip.off i{background:var(--or);box-shadow:none}
-.cover{position:relative;width:100%;aspect-ratio:1;max-height:42vh;margin:0 auto;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 0 40px rgba(178,76,255,.35);background:#111}
+.cover{position:relative;width:100%;aspect-ratio:1;max-height:42vh;margin:0 auto;border-radius:20px;overflow:hidden;border:3px solid #000;box-shadow:0 0 0 2px var(--cy),0 0 34px rgba(24,228,240,.45),0 0 70px rgba(178,76,255,.35);background:#000}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
 .cover.logo img{object-fit:contain;padding:18%}
 .now{text-align:center}
 .now .lbl{color:var(--mute);font-size:12px;font-weight:700;letter-spacing:1.2px}
-.now h1{margin:2px 0 0;font-size:24px;line-height:1.15;font-weight:800}
+.now h1{margin:2px 0 0;font-size:24px;line-height:1.15;font-weight:800;text-shadow:0 0 12px rgba(24,228,240,.55)}
 .now .sub{color:var(--mute);font-size:14px}
 .row{display:flex;gap:12px;align-items:center;justify-content:center}
 .play{width:76px;height:76px;border-radius:50%;border:none;background:var(--cy);color:var(--cyk);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 24px rgba(24,228,240,.5)}
@@ -37,12 +37,12 @@ header img{height:38px}
 .heart svg{width:24px;height:24px;fill:none;stroke:var(--pink);stroke-width:2}
 .heart.on{background:rgba(255,79,163,.15)}.heart.on svg{fill:var(--pink)}
 .heart:disabled{opacity:.35}
-.next{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.next{background:var(--panel);border:2px solid #000;box-shadow:0 0 0 1px rgba(178,76,255,.6),0 6px 18px rgba(0,0,0,.5);border-radius:16px;padding:10px 14px}
 .next .lbl{color:var(--mute);font-size:12px;font-weight:700;letter-spacing:1.2px}
 .next div.it{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding-top:4px}
 .next div.it span:last-child{color:var(--mute);font-size:13px;white-space:nowrap}
 .acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.acts button{min-height:64px;border-radius:14px;border:2px solid var(--pu);background:var(--panel);color:var(--ink);font-weight:600;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+.acts button{min-height:64px;border-radius:14px;border:2px solid var(--pu);background:var(--panel);box-shadow:0 0 14px rgba(178,76,255,.45);color:var(--ink);font-weight:600;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
 .acts svg{width:22px;height:22px;stroke:var(--cy);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 footer{color:var(--mute);font-size:12px;text-align:center;margin-top:auto}
 footer a{color:var(--mute)}
