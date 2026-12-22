@@ -302,9 +302,17 @@ function AudiencePage({ st, data }: { st: Stats | null; data: State | null }) {
         <View style={s.tile}><Text style={[s.big, { color: C.cy }]}>{st?.now ?? '-'}</Text><Text style={s.small}>Listening now</Text></View>
         <View style={s.tile}><Text style={s.big}>{st?.peak ?? '-'}</Text><Text style={s.small}>Peak</Text></View>
       </View>
-      <View style={s.tiles}>
-        <View style={s.tile}><Text style={s.big}>{st?.uniq ?? '-'}</Text><Text style={s.small}>Different people</Text></View>
-        <View style={s.tile}><Text style={s.big}>{st ? mmss(st.avg) : '-'}</Text><Text style={s.small}>Average listen</Text></View>
+      <Text style={s.small}>{st ? `${st.uniq} different people right now · average listen ${mmss(st.avg)}` : ' '}</Text>
+      <View style={s.card}>
+        <Text style={s.label}>TOP SONGS BY HEARTS</Text>
+        {(data?.top ?? []).slice(0, 5).map((t, i) => (
+          <View key={t.song} style={s.between}>
+            <Text style={s.body} numberOfLines={1}>{i + 1}. {SONGS[t.song - 1]?.[1] ?? `Song ${t.song}`}</Text>
+            <Text style={[s.small, { color: C.or }]}>{t.hearts} ♥</Text>
+          </View>
+        ))}
+        {!(data?.top ?? []).length ? <Text style={s.small}>Hearts from the listening page show here.</Text> : null}
+        {(data?.visits ?? []).length ? <Text style={s.small}>Today: {(data?.visits ?? []).filter((v) => v.day === (data?.visits ?? [])[0].day).map((v) => `${v.ref || 'direct'} ${v.people}`).join(' · ')}</Text> : null}
       </View>
       <View style={s.card}>
         <Text style={s.label}>PEAK PER DAY</Text>
@@ -342,6 +350,37 @@ function InboxPage({ data, approval, code, topic, setTopic, reload }: {
 }) {
   const [txt, setTxt] = useState('');
   const [msg, setMsg] = useState('');
+  const [view, setView] = useState<'claude' | 'listeners'>('claude');
+  const mark = async (id: number, status: string) => {
+    try { await call('feedback_status', { id, status }); reload(); } catch { setMsg('Not saved. Try again.'); }
+  };
+  const fb = (data?.feedback ?? []).filter((f) => f.status !== 'removed');
+  if (view === 'listeners') {
+    return (
+      <View style={s.page}>
+        <View style={s.between}>
+          <Head title="Listeners" sub="Comments, shoutouts, requests and notices." />
+          <Pressable onPress={() => setView('claude')} style={[s.topic, s.topicOn]}><Text style={[s.topicText, { color: C.cyk }]}>To Claude</Text></Pressable>
+        </View>
+        <ScrollView contentContainerStyle={{ gap: 8 }}>
+          {fb.slice(0, 12).map((f) => (
+            <View key={f.id} style={s.card}>
+              <View style={s.between}>
+                <Text style={s.tag}>{f.kind}{f.song ? ` · ${SONGS[f.song - 1]?.[1] ?? f.song}` : ''}</Text>
+                <Text style={[s.small, { color: f.status === 'approved' ? C.cy : C.or }]}>{f.status}</Text>
+              </View>
+              <Text style={s.body}>{f.name ? `${f.name}: ` : ''}{f.body}</Text>
+              <View style={s.tiles}>
+                <Btn label="Approve" icon="check" onPress={() => mark(f.id, 'approved')} />
+                <Btn label="Remove" icon="close" onPress={() => mark(f.id, 'removed')} />
+              </View>
+            </View>
+          ))}
+          {!fb.length ? <Text style={s.small}>Nothing from listeners yet.</Text> : null}
+        </ScrollView>
+      </View>
+    );
+  }
   const send = async () => {
     if (!txt.trim()) return;
     try {
@@ -356,7 +395,10 @@ function InboxPage({ data, approval, code, topic, setTopic, reload }: {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={s.page}>
-        <Head title="Inbox" sub="Instructions and ideas for Claude." />
+        <View style={s.between}>
+          <Head title="Inbox" sub="Instructions and ideas for Claude." />
+          <Pressable onPress={() => setView('listeners')} style={s.topic}><Text style={s.topicText}>Listeners {fb.filter((f) => f.status === 'pending').length || ''}</Text></Pressable>
+        </View>
         <Pending approval={approval} code={code} />
         <View style={s.chips}>
           {TOPICS.map((t) => (

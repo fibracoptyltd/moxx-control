@@ -49,7 +49,10 @@ export async function register(label: string): Promise<Approval> {
 export type InboxItem = { id: number; cat: string; body: string; status: string; reply: string | null; ts: string };
 export type Sponsor = { id: number; name: string; contact: string | null; idea: string | null; status: string; ts: string };
 export type Day = { day: string; peak: number; uniq: number };
-export type State = { inbox: InboxItem[]; sponsors: Sponsor[]; traffic: Day[] };
+export type Top = { song: number; hearts: number };
+export type Feedback = { id: number; kind: string; song: number | null; name: string | null; body: string; status: string; ts: string };
+export type Visit = { day: string; ref: string; people: number };
+export type State = { inbox: InboxItem[]; sponsors: Sponsor[]; traffic: Day[]; top?: Top[]; feedback?: Feedback[]; visits?: Visit[] };
 
 export async function call<T = { ok: boolean }>(action: string, data: object = {}): Promise<T> {
   return rpc<T>('moxx_call', { p_token: await deviceToken(), p_action: action, p_data: data });
