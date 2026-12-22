@@ -3,6 +3,9 @@ name: Build MOXX Control Android app
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'site/**'
+      - 'supabase/**'
   workflow_dispatch:
 
 permissions:
