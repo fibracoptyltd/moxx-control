@@ -13,7 +13,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { C } from './theme';
 import { Lock } from './Lock';
-import { SONGS } from './songs';
+import { PLAYING, SONGS } from './songs';
 import { Approval, Upload, call, deviceCode, listUploads, register, State, uploadSong } from './api';
 import {
   PANEL_HOME, PANEL_LIBRARY, PANEL_STATS, PLAYER_PAGE, STREAM_URL, Slot, Stats,
@@ -32,7 +32,7 @@ const TABS: { name: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }
   { name: 'More', icon: 'dots-horizontal-circle' },
 ];
 const TOPICS = ['News', 'WhatsApp', 'Adverts', 'Sponsors', 'Songs', 'Ideas'];
-const AF = SONGS.filter((x) => x[2] === 'AF').length;
+const AF = PLAYING.filter((x) => x[2] === 'AF').length;
 
 export default function App() {
   return (
@@ -237,7 +237,7 @@ function HomePage({ st, q, now, live }: { st: Stats | null; q: Slot[]; now: numb
             <Text style={s.now} numberOfLines={2}>{c.id ? nameOf(c) : nameOf(c)}</Text>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
               <Tag l={langOf(c)} />
-              {!c.id ? <Text style={s.small}>Song {String(c.song).padStart(2, '0')} of {SONGS.length}</Text> : null}
+              {!c.id ? <Text style={s.small}>Song {String(c.song).padStart(2, '0')}</Text> : null}
             </View>
             <View style={s.bar}><View style={[s.fill, { width: `${(done / c.len) * 100}%` }]} /></View>
             <View style={s.between}>
@@ -274,7 +274,7 @@ function MusicPage({ q, onAsk }: { q: Slot[]; onAsk: () => void }) {
   const pages = Math.max(1, Math.ceil(Math.min(q.length, 70) / per));
   return (
     <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-      <Head title="Music" sub={`${SONGS.length} songs: ${AF} Afrikaans, ${SONGS.length - AF} English. A station ID after every 5 songs.`} />
+      <Head title="Music" sub={`${PLAYING.length} songs: ${AF} Afrikaans, ${PLAYING.length - AF} English. A station ID after every 5 songs.`} />
       <View style={s.card}>
         <View style={s.between}>
           <Text style={s.label}>PLAY QUEUE</Text>

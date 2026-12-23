@@ -1,4 +1,4 @@
-import { IDS, SONGS } from './songs';
+import { IDS, OFF, SONGS } from './songs';
 
 // Live from the station's own status server. A phone app can read it directly.
 const BASE = 'https://pstnet3.shoutcastnet.com:10364';
@@ -16,11 +16,18 @@ export const lenOf = (it: Item) => (it.id ? IDS[it.id - 1] : SONGS[it.song - 1][
 export const nameOf = (it: Item) => (it.id ? `Station ID ${it.id}` : SONGS[it.song - 1][1]);
 export const langOf = (it: Item) => (it.id ? 'ID' : SONGS[it.song - 1][2]);
 
+/** The number of the song that plays after this one, skipping songs that are off the playlist. */
+export const after = (song: number) => {
+  let n = song;
+  do n = (n % SONGS.length) + 1; while (OFF.includes(n));
+  return n;
+};
+
 export const step = (st: Item): Item => {
   if (st.id) return { id: 0, song: st.song, since: 0, next: st.next };
   const since = st.since + 1;
-  if (since >= 5) return { id: st.next, song: (st.song % SONGS.length) + 1, since: 0, next: st.next === 1 ? 2 : 1 };
-  return { id: 0, song: (st.song % SONGS.length) + 1, since, next: st.next };
+  if (since >= 5) return { id: st.next, song: after(st.song), since: 0, next: st.next === 1 ? 2 : 1 };
+  return { id: 0, song: after(st.song), since, next: st.next };
 };
 
 const parse = (t: string): { id: number; song: number } | null => {
@@ -69,7 +76,7 @@ export async function nowPlaying(): Promise<Slot | null> {
   }
   let it: Item;
   if (cur.p.id) {
-    it = { id: cur.p.id, song: lastSong ? (lastSong % SONGS.length) + 1 : 1, since: 0, next: cur.p.id === 1 ? 2 : 1 };
+    it = { id: cur.p.id, song: lastSong ? after(lastSong) : 1, since: 0, next: cur.p.id === 1 ? 2 : 1 };
   } else {
     it = { id: 0, song: cur.p.song, since: Math.max(0, since - 1), next: lastId === 1 ? 2 : 1 };
   }

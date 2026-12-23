@@ -129,13 +129,16 @@ function show(){
   else{$('title').textContent=c&&c.id?'MOXX Radio':'MOXX Radio';$('sub').textContent='Live from Jeffreys Bay';img.src='brand/logo-round.jpg';img.alt='';cov.classList.add('logo')}
   const h=$('heart');h.disabled=!(c&&c.song);const k=c&&c.song?String(c.song):'';$('hc').textContent=k?(hearts[k]||0):'';h.classList.toggle('on',!!(k&&loved[k+'@'+day()]));
 }
+// Song numbers that are off the playlist and do not play.
+const OFF=[16,46];
+const after=n=>{do n=n%63+1;while(OFF.includes(n));return n};
 function nextUp(list){
-  // The order is fixed: songs 1 to 63 in a loop, a station ID after every 5 songs.
+  // The order is fixed: songs 1 to 63 in a loop without the OFF ones, a station ID after every 5 songs.
   const out=[];if(!cur)return out;let since=0;
   for(const p of list.slice(cur.id?1:0)){const x=parse(p.title);if(!x)continue;if(x.id)break;since++}
   let song=cur.song,id=cur.id;
-  if(id){let last=0;for(const p of list.slice(1)){const x=parse(p.title);if(x&&x.song){last=x.song;break}}song=last%63+1;out.push(song);song=song%63+1;out.push(song);return out}
-  let s=since;for(let i=0;i<2;i++){if(s>=5){out.push(0);s=0}else{song=song%63+1;out.push(song);s++}}
+  if(id){let last=0;for(const p of list.slice(1)){const x=parse(p.title);if(x&&x.song){last=x.song;break}}song=after(last);out.push(song);song=after(song);out.push(song);return out}
+  let s=since;for(let i=0;i<2;i++){if(s>=5){out.push(0);s=0}else{song=after(song);out.push(song);s++}}
   return out;
 }
 async function pull(){
