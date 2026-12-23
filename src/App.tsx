@@ -344,7 +344,7 @@ function NewSong() {
       setFile(null); setTitle('');
       refresh();
     } catch (e) {
-      setMsg(`Upload did not finish: ${(e as Error).message}. Check the signal and try again.`);
+      const m = (e as Error).message; setMsg(/approv/i.test(m) ? 'This phone is not yet allowed to upload songs. Ask Claude to allow it.' : `Upload did not finish: ${m}. Check the signal and try again.`);
     } finally {
       setBusy(false);
     }
