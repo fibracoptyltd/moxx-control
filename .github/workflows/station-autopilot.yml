@@ -1,0 +1,95 @@
+name: Put new phone songs on air
+
+# Every few minutes: takes the next song uploaded from the MOXX Control app, makes a proper station MP3
+# (192k, same loudness as the other songs, title, artist "Moxx", cover inside), puts it on the station with
+# the next number, ticks it into the Main playlist, and adds it to the app and website song lists.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: station-autopilot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FN: https://ahbcixfknqgqvmauhnyo.supabase.co/functions/v1/moxx-panel
+      KEY: ${{ secrets.MOXX_PANEL_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Next song
+        id: next
+        run: |
+          r=$(curl -fsS -X POST "$FN" -H 'Content-Type: application/json' -d "{\"key\":\"$KEY\",\"action\":\"next\"}")
+          if echo "$r" | jq -e '.none' >/dev/null; then echo "nothing waiting"; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "$r" | jq -e '.id' >/dev/null || { echo "$r" | jq -r '.error'; exit 1; }
+          echo "$r" > next.json
+          echo "::add-mask::$(jq -r .src next.json)"; echo "::add-mask::$(jq -r .dst next.json)"
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+          jq -r '"song \(.id): \(.number) \(.title) (\(.lang))"' next.json
+      - name: Convert
+        if: steps.next.outputs.go == 'yes'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          ID=$(jq -r .id next.json); NUM=$(jq -r .number next.json); TITLE=$(jq -r .title next.json)
+          fail() { curl -fsS -X POST "$FN" -H 'Content-Type: application/json' -d "$(jq -n --arg k "$KEY" --argjson id "$ID" --arg n "$1" '{key:$k,action:"failed",id:$id,note:$n}')" >/dev/null; exit 1; }
+          curl -fsS -o in.bin "$(jq -r .src next.json)" || fail "download"
+          COVER="site/covers/$NUM.jpg"; [ -f "$COVER" ] || COVER="site/brand/profile.jpg"; [ -f "$COVER" ] || COVER=""
+          stats=$(ffmpeg -hide_banner -i in.bin -map 0:a:0 -af loudnorm=I=-14:TP=-1:LRA=11:print_format=json -f null - 2>&1 | sed -n '/^{/,/^}/p')
+          gain=$(echo "$stats" | jq -r '[(-14 - (.input_i|tonumber)), (-1 - (.input_tp|tonumber))] | min')
+          echo "gain $gain dB"
+          if [ -n "$COVER" ]; then
+            ffmpeg -hide_banner -loglevel error -i in.bin -i "$COVER" -map 0:a:0 -map 1:v:0 -map_metadata -1 -af "volume=${gain}dB" \
+              -c:a libmp3lame -b:a 192k -ar 44100 -ac 2 -c:v mjpeg -vf scale=600:600 -disposition:v attached_pic -id3v2_version 3 \
+              -metadata title="$TITLE" -metadata artist="Moxx" -metadata album="MOXX Radio" out.mp3 || fail "convert"
+          else
+            ffmpeg -hide_banner -loglevel error -i in.bin -map 0:a:0 -map_metadata -1 -af "volume=${gain}dB" -c:a libmp3lame -b:a 192k -ar 44100 -ac 2 \
+              -id3v2_version 3 -metadata title="$TITLE" -metadata artist="Moxx" -metadata album="MOXX Radio" out.mp3 || fail "convert"
+          fi
+          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out.mp3 | cut -d. -f1); echo "$DUR" > dur.txt
+          echo "duration $DUR s, $(stat -c%s out.mp3) bytes"
+          curl -fsS -X PUT -H 'Content-Type: audio/mpeg' -H 'x-upsert: true' --data-binary @out.mp3 "$(jq -r .dst next.json)" >/dev/null || fail "store"
+      - name: Put it on the station
+        if: steps.next.outputs.go == 'yes'
+        run: |
+          ID=$(jq -r .id next.json); NUM=$(jq -r .number next.json); TITLE=$(jq -r .title next.json)
+          r=$(curl -sS -X POST "$FN" -H 'Content-Type: application/json' -d "$(jq -n --arg k "$KEY" --argjson id "$ID" --arg n "$NUM" --arg t "$TITLE" '{key:$k,action:"publish",id:$id,number:$n,title:$t}')")
+          echo "$r"
+          echo "$r" | jq -e '.ok == true' >/dev/null || { curl -fsS -X POST "$FN" -H 'Content-Type: application/json' -d "$(jq -n --arg k "$KEY" --argjson id "$ID" '{key:$k,action:"failed",id:$id,note:"publish"}')" >/dev/null; exit 1; }
+      - name: Add it to the app and website song lists
+        if: steps.next.outputs.go == 'yes'
+        run: |
+          NUM=$((10#$(jq -r .number next.json))); TITLE=$(jq -r .title next.json); LANG=$(jq -r .lang next.json); DUR=$(cat dur.txt)
+          [ -f "site/covers/$(printf %02d $NUM).jpg" ] || { [ -f site/brand/profile.jpg ] && cp site/brand/profile.jpg "site/covers/$(printf %02d $NUM).jpg"; }
+          python3 - "$NUM" "$TITLE" "$LANG" "$DUR" <<'EOF'
+          import json, re, sys
+          num, title, lang, dur = int(sys.argv[1]), sys.argv[2], sys.argv[3], int(sys.argv[4] or 0)
+          p = 'src/songs.ts'; s = open(p).read()
+          m = re.search(r'(export const SONGS: Song\[\] = )(\[.*?\]);', s, re.S)
+          songs = json.loads(m.group(2))
+          songs = [x for x in songs if x[0] != num] + [[num, title, lang, dur]]
+          songs.sort(key=lambda x: x[0])
+          s = s[:m.start(2)] + json.dumps(songs, ensure_ascii=False) + s[m.end(2):]
+          open(p, 'w').write(s)
+          p = 'site/index.html'; h = open(p).read()
+          m = re.search(r'(const SONGS=)(\{.*?\});', h, re.S)
+          d = json.loads(m.group(2)); d[str(num)] = [title, lang]
+          h = h[:m.start(2)] + json.dumps(d, ensure_ascii=False) + h[m.end(2):]
+          open(p, 'w').write(h)
+          EOF
+          git config user.name "MOXX autopilot"; git config user.email "moxxradio@gmail.com"
+          git add src/songs.ts site/index.html site/covers || true
+          git commit -m "On air: $(printf %02d $NUM) $TITLE" || exit 0
+          git pull --rebase -q && git push -q
+          # pushes made here do not start other workflows by themselves, so start the website and app builds
+          gh workflow run site.yml && gh workflow run android-apk.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
