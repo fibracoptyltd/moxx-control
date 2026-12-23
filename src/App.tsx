@@ -9,10 +9,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import * as DocumentPicker from 'expo-document-picker';
 import { C } from './theme';
 import { Lock } from './Lock';
 import { SONGS } from './songs';
-import { Approval, call, deviceCode, register, State } from './api';
+import { Approval, Upload, call, deviceCode, listUploads, register, State, uploadSong } from './api';
 import {
   PANEL_HOME, PANEL_LIBRARY, PANEL_STATS, PLAYER_PAGE, STREAM_URL, Slot, Stats,
   clock, langOf, mmss, nameOf, nowPlaying, queue, stats,
@@ -271,7 +272,7 @@ function MusicPage({ q, onAsk }: { q: Slot[]; onAsk: () => void }) {
   const rows = q.slice(pg * per, pg * per + per);
   const pages = Math.max(1, Math.ceil(Math.min(q.length, 70) / per));
   return (
-    <View style={s.page}>
+    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       <Head title="Music" sub={`${SONGS.length} songs: ${AF} Afrikaans, ${SONGS.length - AF} English. A station ID after every 5 songs.`} />
       <View style={s.card}>
         <View style={s.between}>
@@ -288,6 +289,75 @@ function MusicPage({ q, onAsk }: { q: Slot[]; onAsk: () => void }) {
         <Btn cy icon="message-arrow-right" label="Ask Claude to change the order" onPress={onAsk} />
         <Btn icon="upload" label="Song library on the station" onPress={() => Linking.openURL(PANEL_LIBRARY)} />
       </View>
+      <NewSong />
+    </ScrollView>
+  );
+}
+
+const MB = (b?: number | null) => (b ? `${(b / 1048576).toFixed(1)} MB` : '');
+const cleanName = (n: string) => n.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+function NewSong() {
+  const [file, setFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
+  const [title, setTitle] = useState('');
+  const [lang, setLang] = useState<'AF' | 'EN'>('AF');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [list, setList] = useState<Upload[]>([]);
+  const refresh = useCallback(() => { listUploads().then(setList).catch(() => undefined); }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+  const pick = async () => {
+    setMsg('');
+    const r = await DocumentPicker.getDocumentAsync({ type: ['audio/*'], copyToCacheDirectory: true, multiple: false });
+    if (r.canceled || !r.assets?.length) return;
+    const a = r.assets[0];
+    setFile(a);
+    setTitle(cleanName(a.name));
+  };
+  const send = async () => {
+    if (!file || !title.trim()) { setMsg('Choose the song file and check its name first.'); return; }
+    setBusy(true);
+    setMsg(`Uploading ${MB(file.size)}...`);
+    try {
+      await uploadSong(file, title.trim(), lang);
+      setMsg(`"${title.trim()}" is uploaded. It waits for your OK before it goes on air.`);
+      setFile(null); setTitle('');
+      refresh();
+    } catch (e) {
+      setMsg(`Upload did not finish: ${(e as Error).message}. Check the signal and try again.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const waiting = list.filter((u) => u.status === 'waiting');
+  return (
+    <View style={s.card}>
+      <View style={s.between}>
+        <Text style={s.label}>NEW SONG FROM YOUR PHONE</Text>
+        {waiting.length ? <Text style={[s.small, { color: C.or }]}>{waiting.length} waiting</Text> : null}
+      </View>
+      {!file ? (
+        <Btn cy icon="music-note-plus" label="Choose a song on this phone" onPress={pick} />
+      ) : (
+        <>
+          <TextInput style={s.field} value={title} onChangeText={setTitle} placeholder="Song name" placeholderTextColor={C.mute} />
+          <View style={s.tiles}>
+            {(['AF', 'EN'] as const).map((l) => (
+              <Pressable key={l} onPress={() => setLang(l)} style={[s.topic, { flex: 1, alignItems: 'center' }, lang === l && s.topicOn]}>
+                <Text style={[s.topicText, lang === l && { color: C.cyk }]}>{l === 'AF' ? 'Afrikaans' : 'English'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={s.tiles}>
+            <Btn label="Cancel" icon="close" onPress={() => { setFile(null); setTitle(''); setMsg(''); }} />
+            <Btn cy icon="cloud-upload" label={busy ? 'Uploading...' : 'Upload'} onPress={busy ? () => undefined : send} />
+          </View>
+        </>
+      )}
+      {msg ? <Text style={s.small}>{msg}</Text> : null}
+      {waiting.slice(0, 2).map((u) => (
+        <Text key={u.id} style={s.small} numberOfLines={1}>Waiting: {u.title} ({u.lang})</Text>
+      ))}
     </View>
   );
 }

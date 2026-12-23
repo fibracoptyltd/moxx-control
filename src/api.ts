@@ -57,3 +57,41 @@ export type State = { inbox: InboxItem[]; sponsors: Sponsor[]; traffic: Day[]; t
 export async function call<T = { ok: boolean }>(action: string, data: object = {}): Promise<T> {
   return rpc<T>('moxx_call', { p_token: await deviceToken(), p_action: action, p_data: data });
 }
+
+// New songs from the phone go straight into the station's private song store.
+const SONG_FN = `${URL}/functions/v1/moxx-song-upload`;
+async function songFn<T>(body: object): Promise<T> {
+  const r = await fetch(SONG_FN, {
+    method: 'POST',
+    headers: { apikey: KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: await deviceToken(), ...body }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `server ${r.status}`);
+  return j as T;
+}
+
+export type Upload = { id: number; ts: string; title: string; lang: string; status: string; bytes: number | null };
+
+export async function listUploads(): Promise<Upload[]> {
+  return (await songFn<{ uploads: Upload[] }>({ action: 'list' })).uploads;
+}
+
+export async function uploadSong(
+  f: { uri: string; name: string; size?: number | null; mimeType?: string | null },
+  title: string,
+  lang: 'AF' | 'EN',
+): Promise<void> {
+  const s = await songFn<{ id: number; url: string; contentType: string }>({
+    action: 'sign', title, lang, name: f.name, bytes: f.size ?? 0, mime: f.mimeType ?? '',
+  });
+  try {
+    const blob = await (await fetch(f.uri)).blob();
+    const r = await fetch(s.url, { method: 'PUT', headers: { 'Content-Type': s.contentType }, body: blob });
+    if (!r.ok) throw new Error(`upload ${r.status}`);
+  } catch (e) {
+    await songFn({ action: 'failed', id: s.id }).catch(() => undefined);
+    throw e;
+  }
+  await songFn({ action: 'done', id: s.id });
+}
