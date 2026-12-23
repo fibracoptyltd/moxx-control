@@ -25,7 +25,8 @@ Deno.serve(async (req) => {
   }
 
   if (b.action === 'sign') {
-    const title = String(b.title ?? '').trim().slice(0, 120);
+    // Suno adds "(Remix)", "(Remastered)" and the like, in any order and repeated: strip all of it from the end.
+    const title = stripTail(String(b.title ?? '')).slice(0, 120);
     if (!title) return json({ error: 'song name missing' }, 400);
     const bytes = Number(b.bytes ?? 0);
     if (bytes > 100 * 1024 * 1024) return json({ error: 'file too big (100 MB at most)' }, 400);
@@ -50,6 +51,13 @@ Deno.serve(async (req) => {
 
   return json({ error: 'unknown action' }, 400);
 });
+
+function stripTail(t: string) {
+  const tail = /[\s\-\u2013(\[]*(re-?mix(es|ed)?|re-?master(ed)?|re-?mastered version|remaster version)[\s)\]]*$/i;
+  let x = t.trim(), prev = '';
+  while (x !== prev) { prev = x; x = x.replace(tail, '').trim(); }
+  return x || t.trim();
+}
 
 function json(o: unknown, status = 200) {
   return new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });

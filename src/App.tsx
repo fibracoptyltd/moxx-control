@@ -296,7 +296,12 @@ function MusicPage({ q, onAsk }: { q: Slot[]; onAsk: () => void }) {
 }
 
 const MB = (b?: number | null) => (b ? `${(b / 1048576).toFixed(1)} MB` : '');
-const cleanName = (n: string) => n.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+const TAIL = /[\s\-\u2013(\[]*(re-?mix(es|ed)?|re-?master(ed)?|re-?mastered version|remaster version)[\s)\]]*$/i;
+const cleanName = (n: string) => {
+  let x = n.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim(), prev = '';
+  while (x !== prev) { prev = x; x = x.replace(TAIL, '').trim(); } // drop Remix / Remaster tails in any order
+  return x;
+};
 
 function NewSong() {
   const [file, setFile] = useState<{ uri: string; name: string; size?: number | null; mimeType?: string | null } | null>(null);
