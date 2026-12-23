@@ -1,0 +1,39 @@
+name: Convert a phone upload for the station
+
+# Songs saved from Suno on a phone are not real MP3 files. This makes a proper MP3:
+# same loudness as the other songs, title, artist "Moxx" and cover inside.
+# The links are short-lived and are masked, so they never show in the log.
+on:
+  workflow_dispatch:
+    inputs:
+      src: { description: Download link of the upload, required: true }
+      dst: { description: Upload link for the MP3, required: true }
+      title: { description: Song title, required: true }
+      number: { description: Two-digit song number, required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Convert
+        run: |
+          get() { jq -r ".inputs.$1" "$GITHUB_EVENT_PATH"; }
+          SRC=$(get src); DST=$(get dst); TITLE=$(get title); NUM=$(get number)
+          echo "::add-mask::$SRC"; echo "::add-mask::$DST"
+          [[ "$NUM" =~ ^[0-9]{2}$ ]] || exit 1
+          curl -fsS -o in.bin "$SRC"
+          stats=$(ffmpeg -hide_banner -i in.bin -map 0:a:0 -af loudnorm=I=-14:TP=-1:LRA=11:print_format=json -f null - 2>&1 | sed -n '/^{/,/^}/p')
+          gain=$(echo "$stats" | jq -r '[(-14 - (.input_i|tonumber)), (-1 - (.input_tp|tonumber))] | min')
+          echo "gain $gain dB"
+          ffmpeg -hide_banner -loglevel error -i in.bin -i "site/covers/$NUM.jpg" -map 0:a:0 -map 1:v:0 -map_metadata -1 \
+            -af "volume=${gain}dB" -c:a libmp3lame -b:a 192k -ar 44100 -ac 2 -c:v copy -disposition:v attached_pic \
+            -id3v2_version 3 -metadata title="$TITLE" -metadata artist="Moxx" -metadata album="MOXX Radio" out.mp3
+          ffprobe -v error -show_entries stream=codec_name,bit_rate:format=duration,size:format_tags out.mp3
+          curl -fsS -X PUT -H 'Content-Type: audio/mpeg' --data-binary @out.mp3 "$DST" >/dev/null
+          echo stored
