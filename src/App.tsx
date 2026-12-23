@@ -10,6 +10,7 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-au
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import { C } from './theme';
 import { Lock } from './Lock';
 import { SONGS } from './songs';
@@ -298,7 +299,9 @@ const MB = (b?: number | null) => (b ? `${(b / 1048576).toFixed(1)} MB` : '');
 const cleanName = (n: string) => n.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 function NewSong() {
-  const [file, setFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
+  const [file, setFile] = useState<{ uri: string; name: string; size?: number | null; mimeType?: string | null } | null>(null);
+  const [phone, setPhone] = useState<MediaLibrary.Asset[] | null>(null);
+  const [find, setFind] = useState('');
   const [title, setTitle] = useState('');
   const [lang, setLang] = useState<'AF' | 'EN'>('AF');
   const [busy, setBusy] = useState(false);
@@ -306,6 +309,21 @@ function NewSong() {
   const [list, setList] = useState<Upload[]>([]);
   const refresh = useCallback(() => { listUploads().then(setList).catch(() => undefined); }, []);
   useEffect(() => { refresh(); }, [refresh]);
+  // Songs saved on the phone itself (Downloads, Music, Suno), newest first.
+  const showPhone = async () => {
+    setMsg('');
+    const p = await MediaLibrary.requestPermissionsAsync(false, ['audio']);
+    if (!p.granted) { setMsg('Allow MOXX Control to see the music on this phone, then try again.'); return; }
+    const r = await MediaLibrary.getAssetsAsync({ mediaType: MediaLibrary.MediaType.audio, sortBy: [[MediaLibrary.SortBy.modificationTime, false]], first: 300 });
+    setPhone(r.assets);
+    if (!r.assets.length) setMsg('No songs found on this phone. Use "Other folders" below.');
+  };
+  const choosePhone = (a: MediaLibrary.Asset) => {
+    const ext = (a.filename.split('.').pop() || 'mp3').toLowerCase();
+    setFile({ uri: a.uri, name: a.filename, size: null, mimeType: ext === 'wav' ? 'audio/wav' : ext === 'm4a' ? 'audio/mp4' : 'audio/mpeg' });
+    setTitle(cleanName(a.filename));
+    setPhone(null); setFind('');
+  };
   const pick = async () => {
     setMsg('');
     const r = await DocumentPicker.getDocumentAsync({ type: ['audio/*'], copyToCacheDirectory: true, multiple: false });
@@ -313,7 +331,9 @@ function NewSong() {
     const a = r.assets[0];
     setFile(a);
     setTitle(cleanName(a.name));
+    setPhone(null);
   };
+  const shown = (phone ?? []).filter((a) => !find.trim() || a.filename.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 6);
   const send = async () => {
     if (!file || !title.trim()) { setMsg('Choose the song file and check its name first.'); return; }
     setBusy(true);
@@ -336,8 +356,25 @@ function NewSong() {
         <Text style={s.label}>NEW SONG FROM YOUR PHONE</Text>
         {waiting.length ? <Text style={[s.small, { color: C.or }]}>{waiting.length} waiting</Text> : null}
       </View>
-      {!file ? (
-        <Btn cy icon="music-note-plus" label="Choose a song on this phone" onPress={pick} />
+      {!file && !phone ? (
+        <>
+          <Btn cy icon="cellphone-sound" label="Songs on this phone" onPress={showPhone} />
+          <Btn icon="folder-music" label="Other folders" onPress={pick} />
+        </>
+      ) : !file && phone ? (
+        <>
+          <TextInput style={s.field} value={find} onChangeText={setFind} placeholder="Search song name" placeholderTextColor={C.mute} />
+          {shown.map((a) => (
+            <Pressable key={a.id} onPress={() => choosePhone(a)} style={[s.topic, { paddingVertical: 10 }]}>
+              <Text style={s.body} numberOfLines={1}>{cleanName(a.filename)}</Text>
+              <Text style={s.small}>{new Date(a.modificationTime).toLocaleDateString('en-ZA')} · {Math.floor(a.duration / 60)}:{String(Math.round(a.duration % 60)).padStart(2, '0')}</Text>
+            </Pressable>
+          ))}
+          <View style={s.tiles}>
+            <Btn label="Back" icon="arrow-left" onPress={() => { setPhone(null); setFind(''); }} />
+            <Btn label="Other folders" icon="folder-music" onPress={pick} />
+          </View>
+        </>
       ) : (
         <>
           <TextInput style={s.field} value={title} onChangeText={setTitle} placeholder="Song name" placeholderTextColor={C.mute} />
