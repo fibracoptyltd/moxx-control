@@ -82,7 +82,7 @@ dialog .btns button.go{background:var(--cy);border-color:var(--cy);color:var(--c
   <div class="row">
     <button class="heart" id="heart" type="button" aria-label="I love this song"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.4 2.3 4.5 6 4.5c2.3 0 3.6 1.3 4.6 2.7h2.8c1-1.4 2.3-2.7 4.6-2.7 3.7 0 5.6 3.9 4 7.2C19.5 16.4 12 21 12 21z"/></svg><span id="hc">0</span></button>
     <button class="play" id="play" type="button" aria-label="Play MOXX Radio"><svg id="pIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-    <div style="min-width:76px;text-align:center;color:var(--mute);font-size:13px"><b id="lis" style="color:var(--ink);font-size:20px">-</b><br>listening</div>
+    <div style="min-width:76px" aria-hidden="true"></div>
   </div>
   <div class="next">
     <div class="lbl">UP NEXT</div>
@@ -140,7 +140,7 @@ function nextUp(list){
 }
 async function pull(){
   try{const r=await fetch(DB+'/functions/v1/moxx-now');const j=await r.json();if(j.error)throw 0;
-    $('chip').classList.toggle('off',!j.onAir);$('chipTxt').textContent=j.onAir?'LIVE':'OFF AIR';$('lis').textContent=j.listeners;
+    $('chip').classList.toggle('off',!j.onAir);$('chipTxt').textContent=j.onAir?'LIVE':'OFF AIR';
     const top=j.played&&j.played[0];const p=top?parse(top.title):null;const changed=!cur||!p||p.song!==cur.song||p.id!==cur.id;cur=p;
     if(changed)show();
     const nx=nextUp(j.played||[]);$('next').innerHTML='';for(const n of nx){const d=document.createElement('div');d.className='it';const a=document.createElement('span'),b=document.createElement('span');if(n){const s=SONGS[n]||['Song '+n,''];a.textContent=s[0];b.textContent=s[1]==='AF'?'Afrikaans':s[1]==='SURF'?'Surf':'English'}else{a.textContent='MOXX Radio station ID';b.textContent=''}d.append(a,b);$('next').append(d)}
