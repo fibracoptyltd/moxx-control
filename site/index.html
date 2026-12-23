@@ -46,7 +46,7 @@ header img{height:38px;filter:drop-shadow(0 0 6px rgba(24,228,240,.5))}
 .acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .acts button{min-height:64px;border-radius:14px;border:2px solid var(--pu);background:var(--panel);box-shadow:0 0 14px rgba(178,76,255,.45);color:var(--ink);font-weight:600;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
 .acts svg{width:22px;height:22px;stroke:var(--cy);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-footer{color:var(--mute);font-size:12px;text-align:center;margin-top:auto}
+footer{color:var(--mute);font-size:12px;text-align:center;margin-top:auto;display:flex;flex-direction:column;gap:3px}
 footer a{color:var(--mute)}
 dialog{border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--ink);width:min(440px,92vw);padding:18px}
 dialog::backdrop{background:rgba(0,0,0,.65)}
@@ -89,7 +89,11 @@ dialog .btns button.go{background:var(--cy);border-color:var(--cy);color:var(--c
     <button type="button" data-k="request"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Request</button>
     <button type="button" data-k="notice"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg>Notice</button>
   </div>
-  <footer>MOXX Radio · Jeffreys Bay · Share this page with your friends</footer>
+  <footer>
+    <div><b>MOXX Radio</b> · Jeffreys Bay, Eastern Cape, South Africa</div>
+    <div>On air 24 hours a day, 7 days a week: original Afrikaans rock, country and surf pop by MOXX, with station IDs between songs.</div>
+    <div>Contact: <a href="mailto:moxxradio@gmail.com">moxxradio@gmail.com</a> · Share this page with your friends</div>
+  </footer>
 </main>
 <dialog id="dlg">
   <form method="dialog" id="form">
