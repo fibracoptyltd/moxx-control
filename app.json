@@ -24,7 +24,11 @@
         "USE_FINGERPRINT",
         "REQUEST_INSTALL_PACKAGES",
         "READ_MEDIA_AUDIO",
-        "READ_EXTERNAL_STORAGE"
+        "READ_EXTERNAL_STORAGE",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "POST_NOTIFICATIONS",
+        "WAKE_LOCK"
       ]
     },
     "plugins": [
@@ -43,7 +47,8 @@
         "expo-audio",
         {
           "microphonePermission": false,
-          "recordAudioAndroid": false
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
         }
       ],
       [

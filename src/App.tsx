@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState, Dimensions, Image, type ScrollViewInstance, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView,
   Share, StyleSheet, Text, TextInput, View,
@@ -6,7 +6,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { requestNotificationPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
@@ -43,7 +43,39 @@ export default function App() {
   );
 }
 
+// The radio player lives above the lock screen and the pages, so it keeps playing when the app is in the
+// background, when the app locks itself, or when you swipe to another page.
+type Radio = { player: ReturnType<typeof useAudioPlayer>; on: boolean; toggle: () => Promise<void> };
+const RadioCtx = React.createContext<Radio | null>(null);
+function useRadio() { return React.useContext(RadioCtx)!; }
+
+function RadioProvider({ children }: { children: React.ReactNode }) {
+  const player = useAudioPlayer(null);
+  const [on, setOn] = useState(false);
+  const toggle = useCallback(async () => {
+    if (on) {
+      player.pause();
+      try { player.setActiveForLockScreen(false); } catch { /* not active */ }
+      setOn(false);
+      return;
+    }
+    await requestNotificationPermissionsAsync().catch(() => undefined);
+    await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' }).catch(() => undefined);
+    player.replace({ uri: STREAM_URL });
+    try {
+      player.setActiveForLockScreen(true, { title: 'MOXX Radio', artist: 'Live from Jeffreys Bay', artworkUrl: 'https://fibracoptyltd.github.io/moxx-control/icon.png' });
+    } catch { /* plays anyway */ }
+    player.play();
+    setOn(true);
+  }, [on, player]);
+  return <RadioCtx.Provider value={{ player, on, toggle }}>{children}</RadioCtx.Provider>;
+}
+
 function Root() {
+  return <RadioProvider><Gate /></RadioProvider>;
+}
+
+function Gate() {
   const [open, setOpen] = useState(false);
   const away = useRef(0);
   useEffect(() => {
@@ -210,16 +242,8 @@ const Row = ({ it, now }: { it: Slot; now?: boolean }) => (
 /* ---------- pages ---------- */
 
 function HomePage({ st, q, now, live, who }: { st: Stats | null; q: Slot[]; now: number; live: string; who: Listener[] | null }) {
-  const player = useAudioPlayer(null);
+  const { player, on, toggle } = useRadio();
   const ps = useAudioPlayerStatus(player);
-  const [on, setOn] = useState(false);
-  const toggle = async () => {
-    if (on) { player.pause(); setOn(false); return; }
-    await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true }).catch(() => undefined);
-    player.replace({ uri: STREAM_URL });
-    player.play();
-    setOn(true);
-  };
   const c = q[0];
   const done = c ? Math.min(c.len, (now - c.start) / 1000) : 0;
   return (
