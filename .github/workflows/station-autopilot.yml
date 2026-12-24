@@ -11,6 +11,7 @@ on:
 permissions:
   contents: write
   actions: write
+  id-token: write
 
 concurrency:
   group: station-autopilot
@@ -22,13 +23,13 @@ jobs:
     timeout-minutes: 20
     env:
       FN: https://ahbcixfknqgqvmauhnyo.supabase.co/functions/v1/moxx-panel
-      KEY: ${{ secrets.MOXX_PANEL_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Next song
         id: next
         run: |
-          r=$(curl -fsS -X POST "$FN" -H 'Content-Type: application/json' -d "{\"key\":\"$KEY\",\"action\":\"next\"}")
+          tok() { curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=moxx-panel" | jq -r .value; }   # GitHub's signed proof that this is the MOXX autopilot
+          r=$(curl -fsS -X POST "$FN" -H 'Content-Type: application/json' -d "{\"oidc\":\"$(tok)\",\"action\":\"next\"}")
           if echo "$r" | jq -e '.none' >/dev/null; then echo "nothing waiting"; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "$r" | jq -e '.id' >/dev/null || { echo "$r" | jq -r '.error'; exit 1; }
           echo "$r" > next.json
@@ -38,9 +39,10 @@ jobs:
       - name: Convert
         if: steps.next.outputs.go == 'yes'
         run: |
+          tok() { curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=moxx-panel" | jq -r .value; }   # GitHub's signed proof that this is the MOXX autopilot
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           ID=$(jq -r .id next.json); NUM=$(jq -r .number next.json); TITLE=$(jq -r .title next.json)
-          fail() { curl -fsS -X POST "$FN" -H 'Content-Type: application/json' -d "$(jq -n --arg k "$KEY" --argjson id "$ID" --arg n "$1" '{key:$k,action:"failed",id:$id,note:$n}')" >/dev/null; exit 1; }
+          fail() { curl -fsS -X POST "$FN" -H 'Content-Type: application/json' -d "$(jq -n --arg k "$(tok)" --argjson id "$ID" --arg n "$1" '{oidc:$k,action:"failed",id:$id,note:$n}')" >/dev/null; exit 1; }
           curl -fsS -o in.bin "$(jq -r .src next.json)" || fail "download"
           COVER="site/covers/$NUM.jpg"; [ -f "$COVER" ] || COVER="site/brand/profile.jpg"; [ -f "$COVER" ] || COVER=""
           stats=$(ffmpeg -hide_banner -i in.bin -map 0:a:0 -af loudnorm=I=-14:TP=-1:LRA=11:print_format=json -f null - 2>&1 | sed -n '/^{/,/^}/p')
@@ -60,10 +62,11 @@ jobs:
       - name: Put it on the station
         if: steps.next.outputs.go == 'yes'
         run: |
+          tok() { curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=moxx-panel" | jq -r .value; }   # GitHub's signed proof that this is the MOXX autopilot
           ID=$(jq -r .id next.json); NUM=$(jq -r .number next.json); TITLE=$(jq -r .title next.json)
-          r=$(curl -sS -X POST "$FN" -H 'Content-Type: application/json' -d "$(jq -n --arg k "$KEY" --argjson id "$ID" --arg n "$NUM" --arg t "$TITLE" '{key:$k,action:"publish",id:$id,number:$n,title:$t}')")
+          r=$(curl -sS -X POST "$FN" -H 'Content-Type: application/json' -d "$(jq -n --arg k "$(tok)" --argjson id "$ID" --arg n "$NUM" --arg t "$TITLE" '{oidc:$k,action:"publish",id:$id,number:$n,title:$t}')")
           echo "$r"
-          echo "$r" | jq -e '.ok == true' >/dev/null || { curl -fsS -X POST "$FN" -H 'Content-Type: application/json' -d "$(jq -n --arg k "$KEY" --argjson id "$ID" '{key:$k,action:"failed",id:$id,note:"publish"}')" >/dev/null; exit 1; }
+          echo "$r" | jq -e '.ok == true' >/dev/null || { curl -fsS -X POST "$FN" -H 'Content-Type: application/json' -d "$(jq -n --arg k "$(tok)" --argjson id "$ID" '{oidc:$k,action:"failed",id:$id,note:"publish"}')" >/dev/null; exit 1; }
       - name: Add it to the app and website song lists
         if: steps.next.outputs.go == 'yes'
         run: |
