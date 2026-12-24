@@ -26,6 +26,7 @@ const UPDATE_LIST = 'https://github.com/fibracoptyltd/moxx-control/releases/late
 const LOCK_AFTER = 5 * 60 * 1000;
 const TABS: { name: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }[] = [
   { name: 'Home', icon: 'home-variant' },
+  { name: 'Listeners', icon: 'headphones' },
   { name: 'Music', icon: 'music-note' },
   { name: 'Audience', icon: 'account-group' },
   { name: 'Inbox', icon: 'message-text' },
@@ -174,8 +175,9 @@ function Main({ onLock }: { onLock: () => void }) {
   };
 
   const pages = [
-    <HomePage key="h" st={st} q={q} now={now} live={live} who={who} />,
-    <MusicPage key="m" q={q} onAsk={() => { setTopic('Songs'); go(3); }} />,
+    <HomePage key="h" st={st} q={q} now={now} live={live} />,
+    <ListenersPage key="l" st={st} who={who} />,
+    <MusicPage key="m" q={q} onAsk={() => { setTopic('Songs'); go(4); }} />,
     <AudiencePage key="a" st={st} data={data} />,
     <InboxPage key="i" data={data} approval={approval} code={code} topic={topic} setTopic={setTopic} reload={load} />,
     <MorePage key="o" data={data} approval={approval} newer={newer} onLock={onLock} reload={load} />,
@@ -184,7 +186,7 @@ function Main({ onLock }: { onLock: () => void }) {
   return (
     <View style={[s.app, { paddingTop: insets.top }]}>
       {newer ? (
-        <Pressable style={s.update} onPress={() => go(4)}>
+        <Pressable style={s.update} onPress={() => go(5)}>
           <MaterialCommunityIcons name="download-circle" size={20} color={C.cyk} />
           <Text style={s.updateText}>New MOXX Control ready. Tap to update.</Text>
         </Pressable>
@@ -241,7 +243,7 @@ const Row = ({ it, now }: { it: Slot; now?: boolean }) => (
 
 /* ---------- pages ---------- */
 
-function HomePage({ st, q, now, live, who }: { st: Stats | null; q: Slot[]; now: number; live: string; who: Listener[] | null }) {
+function HomePage({ st, q, now, live }: { st: Stats | null; q: Slot[]; now: number; live: string }) {
   const { player, on, toggle } = useRadio();
   const ps = useAudioPlayerStatus(player);
   const c = q[0];
@@ -284,26 +286,42 @@ function HomePage({ st, q, now, live, who }: { st: Stats | null; q: Slot[]; now:
       </View>
       <View style={s.card}>
         <Text style={s.label}>JUST PLAYED</Text>
-        {q.slice(1, 4).map((it, i) => <Row key={i} it={it} />)}
+        {q.slice(1, 6).map((it, i) => <Row key={i} it={it} />)}
       </View>
       <View style={s.tiles}>
         <View style={s.tile}><Text style={s.big}>{st?.now ?? '-'}</Text><Text style={s.small}>Listening now</Text></View>
         <View style={s.tile}><Text style={s.big}>{st?.peak ?? '-'}</Text><Text style={s.small}>Peak</Text></View>
       </View>
-      <View style={s.card}>
-        <Text style={s.label}>WHO IS LISTENING</Text>
-        {who === null ? <Text style={s.small}>Loading...</Text> : who.length === 0 ? <Text style={s.small}>Nobody right now.</Text> : null}
-        {(who ?? []).slice(0, 8).map((l, i) => (
-          <View key={i} style={[s.row, { borderColor: l.you ? C.cy : l.device === 'Robot' ? C.mute : C.pu }]}>
-            <Text style={[s.rowTime, { width: 22 }]}>{i + 1}</Text>
-            <Text style={[s.small, { flex: 1, color: C.ink }]} numberOfLines={1}>
-              {[l.you ? 'YOU' : '', l.place, l.network, l.device, l.player, l.ip].filter(Boolean).join('  ·  ')}
-            </Text>
-            <Text style={s.rowLen}>{l.minutes} min</Text>
-          </View>
-        ))}
-      </View>
     </View>
+  );
+}
+
+// Second page: one card per listener, details on their own lines, scrolls up and down.
+function ListenersPage({ st, who }: { st: Stats | null; who: Listener[] | null }) {
+  const people = (who ?? []).filter((l) => l.device !== 'Robot').length;
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.page, { paddingBottom: 24 }]}>
+      <View style={s.tiles}>
+        <View style={s.tile}><Text style={s.big}>{st?.now ?? '-'}</Text><Text style={s.small}>Listening now</Text></View>
+        <View style={s.tile}><Text style={s.big}>{who === null ? '-' : people}</Text><Text style={s.small}>Real people</Text></View>
+        <View style={s.tile}><Text style={s.big}>{st?.peak ?? '-'}</Text><Text style={s.small}>Peak</Text></View>
+      </View>
+      <Text style={s.label}>WHO IS LISTENING</Text>
+      {who === null ? <Text style={s.small}>Loading...</Text> : who.length === 0 ? <Text style={s.small}>Nobody right now.</Text> : null}
+      {(who ?? []).map((l, i) => (
+        <View key={i} style={[s.card, { borderWidth: 1, borderColor: l.you ? C.cy : l.device === 'Robot' ? C.mute : C.pu }]}>
+          <View style={s.between}>
+            <Text style={[s.now, { fontSize: 18 }]}>{l.you ? 'YOU' : l.device === 'Robot' ? 'Bot, not a person' : `Listener ${i + 1}`}</Text>
+            <Text style={[s.small, { color: C.cy }]}>{l.minutes} min</Text>
+          </View>
+          {l.place ? <Text style={[s.small, { color: C.ink }]}>Place: {l.place}</Text> : null}
+          {l.network ? <Text style={s.small}>Network: {l.network}</Text> : null}
+          {l.device ? <Text style={s.small}>Device: {l.device}</Text> : null}
+          {l.player ? <Text style={s.small}>Player: {l.player}</Text> : null}
+          {l.ip ? <Text style={s.small}>Address: {l.ip}</Text> : null}
+        </View>
+      ))}
+    </ScrollView>
   );
 }
 
@@ -703,6 +721,6 @@ const s = StyleSheet.create({
   field: { backgroundColor: C.panel2, borderRadius: 12, borderWidth: 1, borderColor: C.line, color: C.ink, paddingHorizontal: 12, minHeight: 46, fontSize: 16 },
   msgRow: { borderTopWidth: 1, borderColor: C.line, paddingTop: 8, gap: 4 },
   tab: { flex: 1, alignItems: 'center', gap: 2, paddingTop: 8 },
-  tabText: { color: C.mute, fontSize: 11, fontWeight: '600' },
+  tabText: { color: C.mute, fontSize: 10, fontWeight: '600' },
   tabs: { flexDirection: 'row', backgroundColor: C.panel, borderTopWidth: 1, borderColor: C.line },
 });
