@@ -3,9 +3,11 @@ name: Put new phone songs on air
 # Every few minutes: takes the next song uploaded from the MOXX Control app, makes a proper station MP3
 # (192k, same loudness as the other songs, title, artist "Moxx", cover inside), puts it on the station with
 # the next number, ticks it into the Main playlist, and adds it to the app and website song lists.
+# GitHub's own timer is unreliable (it hardly fires every 5 minutes), so each run waits 3 minutes at the end
+# and then starts the next run itself. The hourly timer only restarts the chain if it ever stops.
 on:
   schedule:
-    - cron: '*/5 * * * *'   # every 5 minutes (GitHub may start it a few minutes late)
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -29,6 +31,8 @@ jobs:
         id: next
         run: |
           tok() { curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=moxx-panel" | jq -r .value; }   # GitHub's signed proof that this is the MOXX autopilot
+          m=$((10#$(date -u +%M)))
+          if [ $m -ge 47 ] && [ $m -le 54 ]; then echo "news file is being swapped around :50, wait for the next check"; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
           r=$(curl -fsS -X POST "$FN" -H 'Content-Type: application/json' -d "{\"oidc\":\"$(tok)\",\"action\":\"next\"}")
           if echo "$r" | jq -e '.none' >/dev/null; then echo "nothing waiting"; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "$r" | jq -e '.id' >/dev/null || { echo "$r" | jq -r '.error'; exit 1; }
@@ -94,5 +98,12 @@ jobs:
           git pull --rebase -q && git push -q
           # pushes made here do not start other workflows by themselves, so start the website and app builds
           gh workflow run site.yml && gh workflow run android-apk.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Start the next check in 3 minutes
+        if: always()
+        run: |
+          sleep 180
+          gh workflow run station-autopilot.yml --ref main
         env:
           GH_TOKEN: ${{ github.token }}
