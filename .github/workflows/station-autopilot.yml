@@ -5,7 +5,7 @@ name: Put new phone songs on air
 # the next number, ticks it into the Main playlist, and adds it to the app and website song lists.
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/5 * * * *'   # every 5 minutes (GitHub may start it a few minutes late)
   workflow_dispatch:
 
 permissions:
