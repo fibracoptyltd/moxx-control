@@ -85,7 +85,7 @@ dialog .btns button.go{background:var(--cy);border-color:var(--cy);color:var(--c
     <div style="min-width:76px" aria-hidden="true"></div>
   </div>
   <div class="next">
-    <div class="lbl">UP NEXT</div>
+    <div class="lbl">JUST PLAYED</div>
     <div id="next"><div class="it"><span>Loading</span><span></span></div></div>
   </div>
   <div class="acts">
@@ -133,12 +133,8 @@ function show(){
 const OFF=[16];const TOP=Math.max(...Object.keys(SONGS).map(Number));
 const after=n=>{do n=n%TOP+1;while(OFF.includes(n));return n};
 function nextUp(list){
-  // The order is fixed: songs 1 to the last number in a loop without the OFF ones, a station ID after every 5 songs.
-  const out=[];if(!cur)return out;let since=0;
-  for(const p of list.slice(cur.id?1:0)){const x=parse(p.title);if(!x)continue;if(x.id)break;since++}
-  let song=cur.song,id=cur.id;
-  if(id){let last=0;for(const p of list.slice(1)){const x=parse(p.title);if(x&&x.song){last=x.song;break}}song=after(last);out.push(song);song=after(song);out.push(song);return out}
-  let s=since;for(let i=0;i<2;i++){if(s>=5){out.push(0);s=0}else{song=after(song);out.push(song);s++}}
+  // The station plays in random order, so show what just played instead of guessing what comes next.
+  const out=[];for(const p of list.slice(1)){const x=parse(p.title);if(!x)continue;out.push(x.id?0:x.song);if(out.length>=2)break}
   return out;
 }
 async function pull(){

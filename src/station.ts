@@ -12,9 +12,10 @@ export type Stats = { now: number; peak: number; uniq: number; avg: number; onAi
 export type Item = { id: number; song: number; since: number; next: number }; // id 0 = a song
 export type Slot = Item & { start: number; len: number };
 
-export const lenOf = (it: Item) => (it.id ? IDS[it.id - 1] : SONGS[it.song - 1][3]);
-export const nameOf = (it: Item) => (it.id ? `Station ID ${it.id}` : SONGS[it.song - 1][1]);
-export const langOf = (it: Item) => (it.id ? 'ID' : SONGS[it.song - 1][2]);
+export const lenOf = (it: Item) => (it.id ? IDS[it.id - 1] ?? 10 : SONGS[it.song - 1]?.[3] ?? 240);
+const ID_NAMES = ['Station ID 1', 'Station ID 2', 'Surf Hour intro', 'Braaityd intro'];
+export const nameOf = (it: Item) => (it.id ? ID_NAMES[it.id - 1] ?? 'Station ID' : SONGS[it.song - 1]?.[1] ?? `Song ${it.song}`);
+export const langOf = (it: Item) => (it.id ? 'ID' : SONGS[it.song - 1]?.[2] ?? '');
 
 /** The number of the song that plays after this one, skipping songs that are off the playlist. */
 export const after = (song: number) => {
@@ -33,6 +34,8 @@ export const step = (st: Item): Item => {
 const parse = (t: string): { id: number; song: number } | null => {
   const id = /Station ID (\d)/i.exec(t);
   if (id) return { id: Number(id[1]), song: 0 };
+  if (/Surf Hour intro/i.test(t)) return { id: 3, song: 0 };
+  if (/Braaityd intro/i.test(t)) return { id: 4, song: 0 };
   const s = /MOXX\s*-\s*(\d{2})\b/i.exec(t);
   if (s) return { id: 0, song: Number(s[1]) };
   return null;
@@ -81,6 +84,19 @@ export async function nowPlaying(): Promise<Slot | null> {
     it = { id: 0, song: cur.p.song, since: Math.max(0, since - 1), next: lastId === 1 ? 2 : 1 };
   }
   return { ...it, start: cur.at, len: lenOf(it) };
+}
+
+/** What played recently, newest first: the first one is playing now. The station plays in random order, so nothing ahead can be shown. */
+export async function history(): Promise<Slot[]> {
+  const list = await getJson<{ playedat: number; title: string }[]>('/played?sid=1&type=json');
+  const out: Slot[] = [];
+  for (const p of list) {
+    const x = parse(p.title);
+    if (!x) continue;
+    const it: Item = { id: x.id, song: x.song, since: 0, next: 1 };
+    out.push({ ...it, start: p.playedat * 1000, len: lenOf(it) });
+  }
+  return out;
 }
 
 /** The current item plus what follows, with start times. */

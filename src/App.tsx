@@ -17,7 +17,7 @@ import { PLAYING, SONGS } from './songs';
 import { Approval, Upload, call, deviceCode, listUploads, register, State, uploadSong } from './api';
 import {
   PANEL_HOME, PANEL_LIBRARY, PANEL_STATS, PLAYER_PAGE, STREAM_URL, Slot, Stats,
-  clock, langOf, mmss, nameOf, nowPlaying, queue, stats,
+  clock, history, langOf, mmss, nameOf, stats,
 } from './station';
 import { updateInstall, updateStart, updateStatus } from '../modules/moxx-updater';
 
@@ -65,7 +65,7 @@ function Main({ onLock }: { onLock: () => void }) {
   const pager = useRef<ScrollViewInstance>(null);
   const [page, setPage] = useState(0);
   const [st, setSt] = useState<Stats | null>(null);
-  const [cur, setCur] = useState<Slot | null>(null);
+  const [cur, setCur] = useState<Slot[] | null>(null);
   const [live, setLive] = useState<'ok' | 'off' | 'wait'>('wait');
   const [now, setNow] = useState(Date.now());
   const [approval, setApproval] = useState<Approval | null>(null);
@@ -78,7 +78,7 @@ function Main({ onLock }: { onLock: () => void }) {
   // Live station data every 15 seconds.
   const pull = useCallback(async () => {
     try {
-      const [a, b] = await Promise.all([stats(), nowPlaying()]);
+      const [a, b] = await Promise.all([stats(), history()]);
       setSt(a);
       setCur(b);
       setLive('ok');
@@ -125,13 +125,8 @@ function Main({ onLock }: { onLock: () => void }) {
       .catch(() => undefined);
   }, []);
 
-  // The item playing now. If the list is a little behind, move it forward on our own clock.
-  const q = useMemo(() => {
-    if (!cur) return [] as Slot[];
-    let list = queue(cur, 70);
-    while (list.length > 1 && list[1].start <= now) list = list.slice(1);
-    return list;
-  }, [cur, now]);
+  // What played recently, newest first. The station plays in random order, so there is no 'next'.
+  const q = cur ?? ([] as Slot[]);
 
   const go = (i: number) => {
     pager.current?.scrollTo({ x: i * W, animated: true });
@@ -256,7 +251,7 @@ function HomePage({ st, q, now, live }: { st: Stats | null; q: Slot[]; now: numb
         />
       </View>
       <View style={s.card}>
-        <Text style={s.label}>UP NEXT</Text>
+        <Text style={s.label}>JUST PLAYED</Text>
         {q.slice(1, 4).map((it, i) => <Row key={i} it={it} />)}
       </View>
       <View style={s.tiles}>
@@ -271,19 +266,19 @@ function MusicPage({ q, onAsk }: { q: Slot[]; onAsk: () => void }) {
   const [pg, setPg] = useState(0);
   const per = 7;
   const rows = q.slice(pg * per, pg * per + per);
-  const pages = Math.max(1, Math.ceil(Math.min(q.length, 70) / per));
+  const pages = Math.max(1, Math.ceil(q.length / per));
   return (
     <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-      <Head title="Music" sub={`${PLAYING.length} songs: ${AF} Afrikaans, ${PLAYING.length - AF} English. A station ID after every 5 songs.`} />
+      <Head title="Music" sub={`${PLAYING.length} songs: ${AF} Afrikaans, ${PLAYING.length - AF} English, in random order. Surf Hour every day 06:00 to 07:00. Braaityd Friday and Saturday 18:00 to 19:00.`} />
       <View style={s.card}>
         <View style={s.between}>
-          <Text style={s.label}>PLAY QUEUE</Text>
+          <Text style={s.label}>RECENTLY PLAYED</Text>
           <Text style={s.small}>Page {pg + 1} of {pages}</Text>
         </View>
         {rows.map((it, i) => <Row key={`${pg}-${i}`} it={it} now={pg === 0 && i === 0} />)}
         <View style={s.between}>
-          <Btn label="Earlier" icon="chevron-left" onPress={() => setPg(Math.max(0, pg - 1))} />
-          <Btn label="Later" icon="chevron-right" onPress={() => setPg(Math.min(pages - 1, pg + 1))} />
+          <Btn label="Newer" icon="chevron-left" onPress={() => setPg(Math.max(0, pg - 1))} />
+          <Btn label="Older" icon="chevron-right" onPress={() => setPg(Math.min(pages - 1, pg + 1))} />
         </View>
       </View>
       <View style={{ gap: 10 }}>
