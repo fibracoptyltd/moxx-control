@@ -345,7 +345,7 @@ function NewSong() {
     setMsg(`Uploading ${MB(file.size)}...`);
     try {
       await uploadSong(file, title.trim(), lang);
-      setMsg(`"${title.trim()}" is uploaded. It waits for your OK before it goes on air.`);
+      setMsg(`"${title.trim()}" is uploaded. It goes on air by itself in about 5 minutes.`);
       setFile(null); setTitle('');
       refresh();
     } catch (e) {
@@ -354,12 +354,12 @@ function NewSong() {
       setBusy(false);
     }
   };
-  const waiting = list.filter((u) => u.status === 'waiting');
+  const waiting = list.filter((u) => ['waiting', 'converting', 'publishing'].includes(u.status));
   return (
     <View style={s.card}>
       <View style={s.between}>
         <Text style={s.label}>NEW SONG FROM YOUR PHONE</Text>
-        {waiting.length ? <Text style={[s.small, { color: C.or }]}>{waiting.length} waiting</Text> : null}
+        {waiting.length ? <Text style={[s.small, { color: C.or }]}>{waiting.length} on the way</Text> : null}
       </View>
       {!file && !phone ? (
         <>
@@ -398,7 +398,7 @@ function NewSong() {
       )}
       {msg ? <Text style={s.small}>{msg}</Text> : null}
       {waiting.slice(0, 2).map((u) => (
-        <Text key={u.id} style={s.small} numberOfLines={1}>Waiting: {u.title} ({u.lang})</Text>
+        <Text key={u.id} style={s.small} numberOfLines={1}>Going on air in a few minutes: {u.title} ({u.lang})</Text>
       ))}
     </View>
   );
