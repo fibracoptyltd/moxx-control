@@ -4,6 +4,11 @@ name: Fetch the Surf Hour and Braai Hour intro voices
 # clips/voice so they can be mixed with the music beds. Nothing here goes on air.
 on:
   workflow_dispatch:
+    inputs:
+      bulletins:
+        description: 'News bulletin ids to speak, comma separated (leave empty for the intro voices)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -18,11 +23,14 @@ jobs:
       - name: Get the voices
         run: |
           tok=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=moxx-clip" | jq -r .value)
-          r=$(curl -fsS -X POST https://ahbcixfknqgqvmauhnyo.supabase.co/functions/v1/moxx-clip -H 'Content-Type: application/json' -d "{\"oidc\":\"$tok\"}")
-          mkdir -p clips/voice
+          B="${{ github.event.inputs.bulletins }}"
+          if [ -n "$B" ]; then body="{\"oidc\":\"$tok\",\"bulletins\":[$B]}"; dir=clips/news; else body="{\"oidc\":\"$tok\"}"; dir=clips/voice; fi
+          r=$(curl -fsS --max-time 300 -X POST https://ahbcixfknqgqvmauhnyo.supabase.co/functions/v1/moxx-clip -H 'Content-Type: application/json' -d "$body")
+          echo "$r" | jq -c 'map_values(del(.url))'
+          mkdir -p clips/voice clips/news
           for id in $(echo "$r" | jq -r 'to_entries[] | select(.value.ok) | .key'); do
-            curl -fsS -o "clips/voice/$id.mp3" "$(echo "$r" | jq -r --arg k "$id" '.[$k].url')"
-            echo "$id $(stat -c%s clips/voice/$id.mp3) bytes"
+            curl -fsS -o "$dir/$id.mp3" "$(echo "$r" | jq -r --arg k "$id" '.[$k].url')"
+            echo "$id $(stat -c%s $dir/$id.mp3) bytes"
           done
           git config user.name "MOXX autopilot"; git config user.email "moxxradio@gmail.com"
-          git add clips/voice && git commit -m "Intro voices for Surf Hour and Braai Hour" && git push || true
+          git add clips && git commit -m "Voices fetched" && git push || true
