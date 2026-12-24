@@ -130,10 +130,10 @@ function show(){
   const h=$('heart');h.disabled=!(c&&c.song);const k=c&&c.song?String(c.song):'';$('hc').textContent=k?(hearts[k]||0):'';h.classList.toggle('on',!!(k&&loved[k+'@'+day()]));
 }
 // Song numbers that are off the playlist and do not play.
-const OFF=[16,46];
-const after=n=>{do n=n%63+1;while(OFF.includes(n));return n};
+const OFF=[16];const TOP=Math.max(...Object.keys(SONGS).map(Number));
+const after=n=>{do n=n%TOP+1;while(OFF.includes(n));return n};
 function nextUp(list){
-  // The order is fixed: songs 1 to 63 in a loop without the OFF ones, a station ID after every 5 songs.
+  // The order is fixed: songs 1 to the last number in a loop without the OFF ones, a station ID after every 5 songs.
   const out=[];if(!cur)return out;let since=0;
   for(const p of list.slice(cur.id?1:0)){const x=parse(p.title);if(!x)continue;if(x.id)break;since++}
   let song=cur.song,id=cur.id;
