@@ -91,6 +91,8 @@ export async function nowPlaying(): Promise<Slot | null> {
   return { ...it, start: cur.at, len: lenOf(it) };
 }
 
+// Lengths of the 16 Diamant 4 tracks in seconds.
+const D4_LEN = [163, 163, 157, 132, 174, 212, 174, 173, 166, 141, 165, 208, 125, 198, 177, 152];
 export type Play = { playedat: number; title: string };
 
 /** Turn the station's played list (newest first) into rows. Nothing is left out: news, station IDs and boer music too. */
@@ -103,7 +105,7 @@ export function toSlots(list: Play[]): Slot[] {
       : { id: news ? 5 : 6, song: 0, since: 0, next: 1, title: news ? 'News' : p.title.replace(/^MOXX( Radio)?\s*-\s*/i, '').trim() || 'MOXX Radio' };
     // How long it really played: until the next one started. The newest one has no next yet.
     const real = i > 0 ? list[i - 1].playedat - p.playedat : 0;
-    const known = it.id === 5 ? 600 : lenOf(it);
+    const known = it.id === 5 ? 600 : it.id === 6 ? D4_LEN[Number(/^Diamant 4 - (\d+)/i.exec(it.title ?? '')?.[1] ?? 0) - 1] ?? 180 : lenOf(it);
     return { ...it, start: p.playedat * 1000, len: real > 0 && real < 3600 ? real : known };
   });
 }
