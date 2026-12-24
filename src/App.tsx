@@ -320,7 +320,7 @@ const cleanName = (n: string) => {
 };
 
 function NewSong() {
-  const [file, setFile] = useState<{ uri: string; name: string; size?: number | null; mimeType?: string | null } | null>(null);
+  const [file, setFile] = useState<{ uri: string; alt?: string; name: string; size?: number | null; mimeType?: string | null } | null>(null);
   const [phone, setPhone] = useState<MediaLibrary.Asset[] | null>(null);
   const [find, setFind] = useState('');
   const [title, setTitle] = useState('');
@@ -341,7 +341,7 @@ function NewSong() {
   };
   const choosePhone = (a: MediaLibrary.Asset) => {
     const ext = (a.filename.split('.').pop() || 'mp3').toLowerCase();
-    setFile({ uri: a.uri, name: a.filename, size: null, mimeType: ext === 'wav' ? 'audio/wav' : ext === 'm4a' ? 'audio/mp4' : 'audio/mpeg' });
+    setFile({ uri: `content://media/external/audio/media/${a.id}`, alt: a.uri, name: a.filename, size: null, mimeType: ext === 'wav' ? 'audio/wav' : ext === 'm4a' ? 'audio/mp4' : 'audio/mpeg' });
     setTitle(cleanName(a.filename));
     setPhone(null); setFind('');
   };

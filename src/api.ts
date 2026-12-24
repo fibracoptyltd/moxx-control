@@ -78,7 +78,7 @@ export async function listUploads(): Promise<Upload[]> {
 }
 
 export async function uploadSong(
-  f: { uri: string; name: string; size?: number | null; mimeType?: string | null },
+  f: { uri: string; alt?: string; name: string; size?: number | null; mimeType?: string | null },
   title: string,
   lang: 'AF' | 'EN',
 ): Promise<void> {
@@ -86,13 +86,14 @@ export async function uploadSong(
     action: 'sign', title, lang, name: f.name, bytes: f.size ?? 0, mime: f.mimeType ?? '',
   });
   try {
-    // Read the song from the phone. Names with ' or other odd characters sometimes read as a tiny scrap,
-    // so try again with the address encoded, and refuse anything that is clearly not a whole song.
-    let blob = await (await fetch(f.uri)).blob();
-    if (blob.size < 50000 && f.uri.startsWith('file://') && !f.uri.includes('%')) {
-      const enc = 'file://' + encodeURI(f.uri.slice(7)).replace(/'/g, '%27');
-      blob = await (await fetch(enc)).blob().catch(() => blob);
+    // Phone songs are read through Android's media store first, then by their file path, then with the path encoded.
+    const tries = [f.uri, f.alt, f.alt?.startsWith('file://') ? 'file://' + encodeURI(decodeURI(f.alt.slice(7))).replace(/'/g, '%27') : undefined]
+      .filter((u): u is string => !!u);
+    let blob: Blob | null = null;
+    for (const u of tries) {
+      try { const b = await (await fetch(u)).blob(); if (!blob || b.size > blob.size) blob = b; if (b.size >= 50000) break; } catch { /* next way */ }
     }
+    if (!blob) throw new Error('The song could not be read on this phone. Use "Other folders" and pick it there.');
     if (blob.size < 50000) throw new Error('The song did not read properly on this phone. Try "Other folders" and pick it there.');
     const r = await fetch(s.url, { method: 'PUT', headers: { 'Content-Type': s.contentType }, body: blob });
     if (!r.ok) throw new Error(`upload ${r.status}`);
