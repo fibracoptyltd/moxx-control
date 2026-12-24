@@ -9,13 +9,13 @@ export const PANEL_LIBRARY = 'https://pstnet3.shoutcastnet.com/audio/library.php
 export const PANEL_STATS = 'https://pstnet3.shoutcastnet.com/audio/stats.php?portbase=10360';
 
 export type Stats = { now: number; peak: number; uniq: number; avg: number; onAir: boolean; title: string };
-export type Item = { id: number; song: number; since: number; next: number }; // id 0 = a song
+export type Item = { id: number; song: number; since: number; next: number; title?: string }; // id 0 = a song, 5 = the news, 6 = anything else (title says what)
 export type Slot = Item & { start: number; len: number };
 
 export const lenOf = (it: Item) => (it.id ? IDS[it.id - 1] ?? 10 : SONGS[it.song - 1]?.[3] ?? 240);
 const ID_NAMES = ['Station ID 1', 'Station ID 2', 'Surf Hour intro', 'Braaityd intro'];
-export const nameOf = (it: Item) => (it.id ? ID_NAMES[it.id - 1] ?? 'Station ID' : SONGS[it.song - 1]?.[1] ?? `Song ${it.song}`);
-export const langOf = (it: Item) => (it.id ? 'ID' : SONGS[it.song - 1]?.[2] ?? '');
+export const nameOf = (it: Item) => (it.id >= 5 ? it.title ?? 'MOXX Radio' : it.id ? ID_NAMES[it.id - 1] ?? 'Station ID' : SONGS[it.song - 1]?.[1] ?? `Song ${it.song}`);
+export const langOf = (it: Item) => (it.id === 5 ? 'NEWS' : it.id === 6 ? (/diamant/i.test(it.title ?? '') ? 'BOER' : 'AIR') : it.id ? 'ID' : SONGS[it.song - 1]?.[2] ?? '');
 
 /** The number of the song that plays after this one, skipping songs that are off the playlist. */
 export const after = (song: number) => {
@@ -86,17 +86,26 @@ export async function nowPlaying(): Promise<Slot | null> {
   return { ...it, start: cur.at, len: lenOf(it) };
 }
 
-/** What played recently, newest first: the first one is playing now. The station plays in random order, so nothing ahead can be shown. */
-export async function history(): Promise<Slot[]> {
-  const list = await getJson<{ playedat: number; title: string }[]>('/played?sid=1&type=json');
-  const out: Slot[] = [];
-  for (const p of list) {
+export type Play = { playedat: number; title: string };
+
+/** Turn the station's played list (newest first) into rows. Nothing is left out: news, station IDs and boer music too. */
+export function toSlots(list: Play[]): Slot[] {
+  return list.map((p, i) => {
     const x = parse(p.title);
-    if (!x) continue;
-    const it: Item = { id: x.id, song: x.song, since: 0, next: 1 };
-    out.push({ ...it, start: p.playedat * 1000, len: lenOf(it) });
-  }
-  return out;
+    const news = !x && /\b(news|nuus)\b/i.test(p.title);
+    const it: Item = x
+      ? { id: x.id, song: x.song, since: 0, next: 1 }
+      : { id: news ? 5 : 6, song: 0, since: 0, next: 1, title: news ? 'News' : p.title.replace(/^MOXX( Radio)?\s*-\s*/i, '').trim() || 'MOXX Radio' };
+    // How long it really played: until the next one started. The newest one has no next yet.
+    const real = i > 0 ? list[i - 1].playedat - p.playedat : 0;
+    const known = it.id === 5 ? 600 : lenOf(it);
+    return { ...it, start: p.playedat * 1000, len: real > 0 && real < 3600 ? real : known };
+  });
+}
+
+/** What the station played last (about 20 items), newest first: the first one is playing now. */
+export async function played(): Promise<Play[]> {
+  return getJson<Play[]>('/played?sid=1&type=json');
 }
 
 /** The current item plus what follows, with start times. */

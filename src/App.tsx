@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AppState, Dimensions, Image, type ScrollViewInstance, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView,
+  AppState, Dimensions, FlatList, Image, type ScrollViewInstance, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView,
   Share, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -17,7 +17,7 @@ import { PLAYING, SONGS } from './songs';
 import { Approval, Listener, Upload, call, deviceCode, listUploads, listeners, register, State, uploadSong } from './api';
 import {
   PANEL_HOME, PANEL_LIBRARY, PANEL_STATS, PLAYER_PAGE, STREAM_URL, Slot, Stats,
-  clock, history, langOf, mmss, nameOf, stats,
+  Play, clock, langOf, mmss, nameOf, played, stats, toSlots,
 } from './station';
 import { updateInstall, updateStart, updateStatus } from '../modules/moxx-updater';
 
@@ -102,6 +102,7 @@ function Main({ onLock }: { onLock: () => void }) {
   const [who, setWho] = useState<Listener[] | null>(null);
   const [live, setLive] = useState<'ok' | 'off' | 'wait'>('wait');
   const [now, setNow] = useState(Date.now());
+  const [recent, setRecent] = useState<Play[]>([]);
   const [approval, setApproval] = useState<Approval | null>(null);
   const [code, setCode] = useState('');
   const [data, setData] = useState<State | null>(null);
@@ -112,9 +113,10 @@ function Main({ onLock }: { onLock: () => void }) {
   // Live station data every 15 seconds.
   const pull = useCallback(async () => {
     try {
-      const [a, b] = await Promise.all([stats(), history()]);
+      const [a, b] = await Promise.all([stats(), played()]);
       setSt(a);
-      setCur(b);
+      setCur(toSlots(b));
+      setRecent(b);
       setLive('ok');
       const key = `${a.peak}-${a.uniq}`;
       if (logged.current !== key) {
@@ -175,7 +177,7 @@ function Main({ onLock }: { onLock: () => void }) {
   };
 
   const pages = [
-    <HomePage key="h" st={st} q={q} now={now} live={live} />,
+    <HomePage key="h" st={st} q={q} now={now} live={live} recent={recent} />,
     <ListenersPage key="l" st={st} who={who} />,
     <MusicPage key="m" q={q} onAsk={() => { setTopic('Songs'); go(4); }} />,
     <AudiencePage key="a" st={st} data={data} />,
@@ -216,7 +218,7 @@ function Main({ onLock }: { onLock: () => void }) {
 /* ---------- small parts ---------- */
 
 const Tag = ({ l }: { l: string }) => (
-  <Text style={[s.tag, l === 'ID' && { borderColor: C.or, color: C.or }]}>{l === 'SURF' ? 'SURF' : l}</Text>
+  <Text style={[s.tag, l === 'ID' && { borderColor: C.or, color: C.or }, l === 'NEWS' && { borderColor: C.cy, color: C.cy }]}>{l === 'SURF' ? 'SURF' : l}</Text>
 );
 const Btn = ({ label, onPress, cy, icon }: { label: string; onPress: () => void; cy?: boolean; icon?: keyof typeof MaterialCommunityIcons.glyphMap }) => (
   <Pressable onPress={onPress} style={({ pressed }) => [s.btn, cy && s.btnCy, pressed && { opacity: 0.7 }]}>
@@ -231,9 +233,9 @@ const Head = ({ title, sub }: { title: string; sub?: string }) => (
   </View>
 );
 const Row = ({ it, now }: { it: Slot; now?: boolean }) => (
-  <View style={[s.row, it.id ? { borderColor: C.or } : null, now && { borderColor: C.cy }]}>
+  <View style={[s.row, it.id === 5 ? { borderColor: C.cy } : it.id && it.id < 5 ? { borderColor: C.or } : null, now && { borderColor: C.cy }]}>
     <Text style={s.rowTime}>{now ? 'NOW' : clock(it.start)}</Text>
-    <Text style={[s.rowName, it.id ? { color: C.or } : null]} numberOfLines={1}>
+    <Text style={[s.rowName, it.id === 5 ? { color: C.cy } : it.id && it.id < 5 ? { color: C.or } : null]} numberOfLines={1}>
       {it.id ? nameOf(it) : `${String(it.song).padStart(2, '0')} ${nameOf(it)}`}
     </Text>
     <Tag l={langOf(it)} />
@@ -243,13 +245,77 @@ const Row = ({ it, now }: { it: Slot; now?: boolean }) => (
 
 /* ---------- pages ---------- */
 
-function HomePage({ st, q, now, live }: { st: Stats | null; q: Slot[]; now: number; live: string }) {
+// Everything the station played on one day, midnight to midnight, newest on top. Slides up and down inside its own block.
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const dayKey = (back: number) => {
+  const d = new Date(); d.setDate(d.getDate() - back);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+const DayLog = React.memo(function DayLog({ recent }: { recent: Play[] }) {
+  const [back, setBack] = useState(0); // 0 = today, 1 = yesterday
+  const [saved, setSaved] = useState<{ day: string; list: Play[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const list = useRef<FlatList<Slot>>(null);
+  const day = dayKey(back);
+  useEffect(() => {
+    let live = true;
+    const get = () => call<Play[]>('plays', { day })
+      .then((x) => { if (live) { setSaved({ day, list: x }); setFailed(false); } })
+      .catch(() => { if (live) setFailed(true); });
+    get();
+    const t = back === 0 ? setInterval(get, 60000) : undefined;
+    return () => { live = false; if (t) clearInterval(t); };
+  }, [day, back]);
+  const rows = useMemo(() => {
+    const at = new Map<number, Play>();
+    for (const p of saved?.day === day ? saved.list : []) at.set(p.playedat, p);
+    for (const p of recent) at.set(p.playedat, p);
+    const all = toSlots([...at.values()].sort((a, b) => b.playedat - a.playedat));
+    const from = new Date(`${day}T00:00:00`).getTime(), to = from + 24 * 3600 * 1000;
+    return all.filter((x) => x.start >= from && x.start < to);
+  }, [saved, recent, day]);
+  const news = rows.filter((x) => x.id === 5).length, ids = rows.filter((x) => x.id > 0 && x.id < 5).length;
+  const move = (n: number) => { setBack(n); list.current?.scrollToOffset({ offset: 0, animated: false }); };
+  const title = back === 0 ? 'PLAYED TODAY' : back === 1 ? 'PLAYED YESTERDAY' : `PLAYED ${day.slice(8)}/${day.slice(5, 7)}/${day.slice(2, 4)}`;
+  return (
+    <View style={[s.card, { flex: 1, minHeight: 190, paddingBottom: 6 }]}>
+      <View style={s.between}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.label}>{title}</Text>
+          <Text style={s.small}>{rows.length - news - ids} songs, {ids} station IDs, {news} news</Text>
+        </View>
+        <Pressable hitSlop={8} onPress={() => move(Math.min(60, back + 1))} accessibilityLabel="Day before">
+          <MaterialCommunityIcons name="chevron-left" size={30} color={C.cy} />
+        </Pressable>
+        <Pressable hitSlop={8} disabled={back === 0} onPress={() => move(Math.max(0, back - 1))} accessibilityLabel="Day after">
+          <MaterialCommunityIcons name="chevron-right" size={30} color={back === 0 ? C.line : C.cy} />
+        </Pressable>
+      </View>
+      <FlatList
+        ref={list}
+        style={{ flex: 1 }}
+        data={rows}
+        keyExtractor={(x) => String(x.start)}
+        renderItem={({ item, index }) => <Row it={item} now={back === 0 && index === 0} />}
+        ItemSeparatorComponent={Gap}
+        initialNumToRender={14}
+        nestedScrollEnabled
+        persistentScrollbar
+        indicatorStyle="white"
+        ListEmptyComponent={<Text style={s.small}>{failed ? 'Can not get the list right now.' : saved?.day === day ? 'Nothing recorded on this day.' : 'Loading...'}</Text>}
+      />
+    </View>
+  );
+});
+const Gap = () => <View style={{ height: 6 }} />;
+
+function HomePage({ st, q, now, live, recent }: { st: Stats | null; q: Slot[]; now: number; live: string; recent: Play[] }) {
   const { player, on, toggle } = useRadio();
   const ps = useAudioPlayerStatus(player);
   const c = q[0];
   const done = c ? Math.min(c.len, (now - c.start) / 1000) : 0;
   return (
-    <View style={s.page}>
+    <View style={[s.page, { flex: 1 }]}>
       <View style={s.hero}>
         <Image source={require('../assets/logo.png')} style={s.heroLogo} resizeMode="contain" />
         <View style={[s.chip, { borderColor: st?.onAir ? C.cy : C.red }]}>
@@ -284,10 +350,7 @@ function HomePage({ st, q, now, live }: { st: Stats | null; q: Slot[]; now: numb
           onPress={toggle}
         />
       </View>
-      <View style={s.card}>
-        <Text style={s.label}>JUST PLAYED</Text>
-        {q.slice(1, 6).map((it, i) => <Row key={i} it={it} />)}
-      </View>
+      <DayLog recent={recent} />
       <View style={s.tiles}>
         <View style={s.tile}><Text style={s.big}>{st?.now ?? '-'}</Text><Text style={s.small}>Listening now</Text></View>
         <View style={s.tile}><Text style={s.big}>{st?.peak ?? '-'}</Text><Text style={s.small}>Peak</Text></View>
