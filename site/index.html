@@ -130,7 +130,7 @@ function show(){
   const h=$('heart');h.disabled=!(c&&c.song);const k=c&&c.song?String(c.song):'';$('hc').textContent=k?(hearts[k]||0):'';h.classList.toggle('on',!!(k&&loved[k+'@'+day()]));
 }
 // Song numbers that are off the playlist and do not play.
-const OFF=[16];const TOP=Math.max(...Object.keys(SONGS).map(Number));
+const OFF=[6,16,46];const TOP=Math.max(...Object.keys(SONGS).map(Number));
 const after=n=>{do n=n%TOP+1;while(OFF.includes(n));return n};
 function nextUp(list){
   // The station plays in random order, so show what just played instead of guessing what comes next.

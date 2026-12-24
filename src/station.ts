@@ -38,6 +38,11 @@ const parse = (t: string): { id: number; song: number } | null => {
   if (/Braaityd intro/i.test(t)) return { id: 4, song: 0 };
   const s = /MOXX\s*-\s*(\d{2})\b/i.exec(t);
   if (s) return { id: 0, song: Number(s[1]) };
+  // A name with an accent (Silwer Reën) comes through without its number: find it by name, the newest one first.
+  const plain = (x: string) => x.normalize('NFD').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const n = plain(t.replace(/^moxx\s*-\s*/i, ''));
+  const hit = [...SONGS].reverse().find((x) => plain(x[1]) === n);
+  if (hit) return { id: 0, song: hit[0] };
   return null;
 };
 

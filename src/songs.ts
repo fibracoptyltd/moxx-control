@@ -4,5 +4,5 @@ export const SONGS: Song[] = [[1, "Rond en rond", "AF", 204], [2, "Onder neon li
 // Station ID lengths in seconds (ID 1, ID 2).
 export const IDS = [7, 11, 382, 251]; // Station ID 1, Station ID 2, Surf Hour intro, Braaityd intro
 // Song numbers that are off the Main playlist. Their files are kept on the station, but they do not play.
-export const OFF = [16];
+export const OFF = [6, 16, 46];
 export const PLAYING = SONGS.filter((x) => !OFF.includes(x[0]));
