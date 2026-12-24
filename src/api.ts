@@ -95,3 +95,16 @@ export async function uploadSong(
   }
   await songFn({ action: 'done', id: s.id });
 }
+
+export type Listener = { place: string; network: string; device: string; player: string; minutes: number; you: boolean; ip: string };
+
+/** Who is tuned in right now (approved phones only). */
+export async function listeners(): Promise<Listener[]> {
+  const r = await fetch(`${URL}/functions/v1/moxx-listeners`, {
+    method: 'POST',
+    headers: { apikey: KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: await deviceToken() }),
+  });
+  if (!r.ok) throw new Error(`server ${r.status}`);
+  return ((await r.json()) as { listeners: Listener[] }).listeners ?? [];
+}

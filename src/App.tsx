@@ -14,7 +14,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import { C } from './theme';
 import { Lock } from './Lock';
 import { PLAYING, SONGS } from './songs';
-import { Approval, Upload, call, deviceCode, listUploads, register, State, uploadSong } from './api';
+import { Approval, Listener, Upload, call, deviceCode, listUploads, listeners, register, State, uploadSong } from './api';
 import {
   PANEL_HOME, PANEL_LIBRARY, PANEL_STATS, PLAYER_PAGE, STREAM_URL, Slot, Stats,
   clock, history, langOf, mmss, nameOf, stats,
@@ -66,6 +66,7 @@ function Main({ onLock }: { onLock: () => void }) {
   const [page, setPage] = useState(0);
   const [st, setSt] = useState<Stats | null>(null);
   const [cur, setCur] = useState<Slot[] | null>(null);
+  const [who, setWho] = useState<Listener[] | null>(null);
   const [live, setLive] = useState<'ok' | 'off' | 'wait'>('wait');
   const [now, setNow] = useState(Date.now());
   const [approval, setApproval] = useState<Approval | null>(null);
@@ -90,6 +91,13 @@ function Main({ onLock }: { onLock: () => void }) {
     } catch {
       setLive('off');
     }
+  }, []);
+  // Who is listening, every 30 seconds.
+  useEffect(() => {
+    const get = () => listeners().then(setWho).catch(() => undefined);
+    get();
+    const t = setInterval(get, 30000);
+    return () => clearInterval(t);
   }, []);
   useEffect(() => {
     pull();
@@ -134,7 +142,7 @@ function Main({ onLock }: { onLock: () => void }) {
   };
 
   const pages = [
-    <HomePage key="h" st={st} q={q} now={now} live={live} />,
+    <HomePage key="h" st={st} q={q} now={now} live={live} who={who} />,
     <MusicPage key="m" q={q} onAsk={() => { setTopic('Songs'); go(3); }} />,
     <AudiencePage key="a" st={st} data={data} />,
     <InboxPage key="i" data={data} approval={approval} code={code} topic={topic} setTopic={setTopic} reload={load} />,
@@ -201,7 +209,7 @@ const Row = ({ it, now }: { it: Slot; now?: boolean }) => (
 
 /* ---------- pages ---------- */
 
-function HomePage({ st, q, now, live }: { st: Stats | null; q: Slot[]; now: number; live: string }) {
+function HomePage({ st, q, now, live, who }: { st: Stats | null; q: Slot[]; now: number; live: string; who: Listener[] | null }) {
   const player = useAudioPlayer(null);
   const ps = useAudioPlayerStatus(player);
   const [on, setOn] = useState(false);
@@ -257,6 +265,19 @@ function HomePage({ st, q, now, live }: { st: Stats | null; q: Slot[]; now: numb
       <View style={s.tiles}>
         <View style={s.tile}><Text style={s.big}>{st?.now ?? '-'}</Text><Text style={s.small}>Listening now</Text></View>
         <View style={s.tile}><Text style={s.big}>{st?.peak ?? '-'}</Text><Text style={s.small}>Peak</Text></View>
+      </View>
+      <View style={s.card}>
+        <Text style={s.label}>WHO IS LISTENING</Text>
+        {who === null ? <Text style={s.small}>Loading...</Text> : who.length === 0 ? <Text style={s.small}>Nobody right now.</Text> : null}
+        {(who ?? []).slice(0, 8).map((l, i) => (
+          <View key={i} style={[s.row, { borderColor: l.you ? C.cy : l.device === 'Robot' ? C.mute : C.pu }]}>
+            <Text style={[s.rowTime, { width: 22 }]}>{i + 1}</Text>
+            <Text style={[s.small, { flex: 1, color: C.ink }]} numberOfLines={1}>
+              {[l.you ? 'YOU' : '', l.place, l.network, l.device, l.player, l.ip].filter(Boolean).join('  ·  ')}
+            </Text>
+            <Text style={s.rowLen}>{l.minutes} min</Text>
+          </View>
+        ))}
       </View>
     </View>
   );
