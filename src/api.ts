@@ -86,7 +86,14 @@ export async function uploadSong(
     action: 'sign', title, lang, name: f.name, bytes: f.size ?? 0, mime: f.mimeType ?? '',
   });
   try {
-    const blob = await (await fetch(f.uri)).blob();
+    // Read the song from the phone. Names with ' or other odd characters sometimes read as a tiny scrap,
+    // so try again with the address encoded, and refuse anything that is clearly not a whole song.
+    let blob = await (await fetch(f.uri)).blob();
+    if (blob.size < 50000 && f.uri.startsWith('file://') && !f.uri.includes('%')) {
+      const enc = 'file://' + encodeURI(f.uri.slice(7)).replace(/'/g, '%27');
+      blob = await (await fetch(enc)).blob().catch(() => blob);
+    }
+    if (blob.size < 50000) throw new Error('The song did not read properly on this phone. Try "Other folders" and pick it there.');
     const r = await fetch(s.url, { method: 'PUT', headers: { 'Content-Type': s.contentType }, body: blob });
     if (!r.ok) throw new Error(`upload ${r.status}`);
   } catch (e) {
