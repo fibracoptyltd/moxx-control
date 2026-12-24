@@ -371,7 +371,12 @@ function NewSong() {
           <TextInput style={s.field} value={find} onChangeText={setFind} placeholder="Search song name" placeholderTextColor={C.mute} />
           {shown.map((a) => (
             <Pressable key={a.id} onPress={() => choosePhone(a)} style={[s.topic, { paddingVertical: 10 }]}>
-              <Text style={s.body} numberOfLines={1}>{cleanName(a.filename)}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={[s.body, { flex: 1 }]} numberOfLines={1}>{cleanName(a.filename)}</Text>
+                {(() => { const x = (a.filename.split('.').pop() || '').toUpperCase(); const mp3 = x === 'MP3'; return (
+                  <Text style={{ color: C.cyk, backgroundColor: mp3 ? C.cy : C.or, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2, fontSize: 13, fontWeight: '800', overflow: 'hidden' }}>{x || '?'}</Text>
+                ); })()}
+              </View>
               <Text style={s.small}>{new Date(a.modificationTime).toLocaleDateString('en-ZA')} · {Math.floor(a.duration / 60)}:{String(Math.round(a.duration % 60)).padStart(2, '0')}</Text>
             </Pressable>
           ))}
