@@ -23,7 +23,7 @@ jobs:
         run: |
           [[ "$NAME" =~ ^[a-z0-9-]+$ ]] || exit 1
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg; }
-          curl -fsSL --retry 5 --retry-delay 5 -o in.bin "$URL"
+          curl -fL --http1.1 -4 --connect-timeout 15 --max-time 90 --retry 2 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:135.0) Gecko/20100101 Firefox/135.0" -H "Accept: */*" -sS -w "%{http_code} %{size_download} %{time_total}\n" -o in.bin "$URL"
           ffprobe -v error -show_entries format=duration,bit_rate:format_tags=title,artist,album,copyright,comment -of default=nw=1 in.bin
           ffmpeg -hide_banner -nostats -i in.bin -map 0:a:0 -af "highpass=f=70,acompressor=threshold=-24dB:ratio=2.5:attack=15:release=250,loudnorm=I=-15:TP=-1.5:LRA=9" -map_metadata -1 -metadata title="$TITLE" -metadata artist="MOXX Radio" -id3v2_version 3 -c:a libmp3lame -b:a 128k -ar 44100 -ac 2 "site/import/$NAME.mp3"
           ffmpeg -hide_banner -nostats -i "site/import/$NAME.mp3" -af ebur128,silencedetect=n=-45dB:d=2.5 -f null - 2>&1 | grep -E "silence_|I:|LRA:" | tail -20
