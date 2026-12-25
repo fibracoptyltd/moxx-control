@@ -1,0 +1,34 @@
+name: Neon logo in 8K
+on: { push: { branches: [neon-render] } }
+permissions: { contents: read }
+jobs:
+  tile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { matrix: { k: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libsm6 libgl1 libegl1
+          pip install -q bpy==5.3.1 --extra-index-url https://download.blender.org/pypi/ fonttools skia-pathops shapely
+          python white.py 7680 28 "$PWD/t_$(printf %02d ${{ matrix.k }}).png" .35 .012 5 ${{ matrix.k }} | tail -3
+          ls -la t_*.png
+      - uses: actions/upload-artifact@v4
+        with: { name: 't${{ matrix.k }}', path: 't_*.png' }
+  join:
+    needs: tile
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: tiles, merge-multiple: true }
+      - run: |
+          pip install -q numpy opencv-python-headless; python3 stitch.py
+          sudo apt-get install -y -qq oxipng 2>/dev/null || true
+          ls -la *.png *.jpg
+          mkdir out && mv "MOXX Radio neon frame logo 8K.png" "MOXX Radio neon frame logo 8K.jpg" out/
+          cd out && git init -q && git checkout -q -b neon-out && git add -A && git -c user.name=MOXX -c user.email=moxxradio@gmail.com commit -qm "Neon frame logo 8K"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" neon-out
