@@ -13,9 +13,11 @@ export type Item = { id: number; song: number; since: number; next: number; titl
 export type Slot = Item & { start: number; len: number };
 
 export const lenOf = (it: Item) => (it.id ? IDS[it.id - 1] ?? 10 : SONGS[it.song - 1]?.[3] ?? 240);
+// Songs newer than this app version: the name comes from the station itself, so a new song never shows as only a number.
+const HEARD: Record<number, string> = {};
 const ID_NAMES = ['Station ID 1', 'Station ID 2', 'Surf Hour intro', 'Braaityd intro'];
-export const nameOf = (it: Item) => (it.id >= 5 ? it.title ?? 'MOXX Radio' : it.id ? ID_NAMES[it.id - 1] ?? 'Station ID' : SONGS[it.song - 1]?.[1] ?? `Song ${it.song}`);
-export const langOf = (it: Item) => (it.id === 5 ? 'NEWS' : it.id === 6 ? (/diamant/i.test(it.title ?? '') ? 'BOER' : 'AIR') : it.id ? 'ID' : SONGS[it.song - 1]?.[2] ?? '');
+export const nameOf = (it: Item) => (it.id >= 5 ? it.title ?? 'MOXX Radio' : it.id ? ID_NAMES[it.id - 1] ?? 'Station ID' : SONGS[it.song - 1]?.[1] ?? HEARD[it.song] ?? `Song ${it.song}`);
+export const langOf = (it: Item) => (it.id === 5 ? 'NEWS' : it.id === 6 ? (/diamant/i.test(it.title ?? '') ? 'BOER' : 'AIR') : it.id ? 'ID' : SONGS[it.song - 1]?.[2] ?? 'NEW');
 
 /** The number of the song that plays after this one, skipping songs that are off the playlist. */
 export const after = (song: number) => {
@@ -36,8 +38,12 @@ const parse = (t: string): { id: number; song: number } | null => {
   if (id) return { id: Number(id[1]), song: 0 };
   if (/Surf Hour intro/i.test(t)) return { id: 3, song: 0 };
   if (/Braaityd intro/i.test(t)) return { id: 4, song: 0 };
-  const s = /MOXX\s*-\s*(\d{2})\b/i.exec(t);
-  if (s) return { id: 0, song: Number(s[1]) };
+  const s = /MOXX\s*-\s*(\d{2})\b\s*(.*)/i.exec(t);
+  if (s) {
+    const name = s[2].replace(/\s*Radio Edit$/i, '').trim();
+    if (name) HEARD[Number(s[1])] = name;
+    return { id: 0, song: Number(s[1]) };
+  }
   // A name with an accent (Silwer Reën) comes through without its number: find it by name, the newest one first.
   const plain = (x: string) => x.normalize('NFD').replace(/[^a-z0-9]/gi, '').toLowerCase();
   const n = plain(t.replace(/^moxx\s*-\s*/i, ''));
