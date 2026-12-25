@@ -1,0 +1,31 @@
+name: Fetch a free programme for the station
+# Downloads one audio file from a public address, brings it to the loudness of the songs and saves it in site/import.
+on:
+  workflow_dispatch:
+    inputs:
+      url: { required: true }
+      name: { required: true, description: 'file name without .mp3, for example moxx-73' }
+      title: { required: true }
+permissions:
+  contents: write
+concurrency: { group: import-audio, cancel-in-progress: false }
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and convert
+        env:
+          URL: ${{ inputs.url }}
+          NAME: ${{ inputs.name }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          [[ "$NAME" =~ ^[a-z0-9-]+$ ]] || exit 1
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg; }
+          curl -fsSL --retry 5 --retry-delay 5 -o in.bin "$URL"
+          ffprobe -v error -show_entries format=duration,bit_rate:format_tags=title,artist,album,copyright,comment -of default=nw=1 in.bin
+          ffmpeg -hide_banner -nostats -i in.bin -map 0:a:0 -af "highpass=f=70,acompressor=threshold=-24dB:ratio=2.5:attack=15:release=250,loudnorm=I=-15:TP=-1.5:LRA=9" -map_metadata -1 -metadata title="$TITLE" -metadata artist="MOXX Radio" -id3v2_version 3 -c:a libmp3lame -b:a 128k -ar 44100 -ac 2 "site/import/$NAME.mp3"
+          ffmpeg -hide_banner -nostats -i "site/import/$NAME.mp3" -af ebur128,silencedetect=n=-45dB:d=2.5 -f null - 2>&1 | grep -E "silence_|I:|LRA:" | tail -20
+          git config user.name "MOXX autopilot"; git config user.email "moxxradio@gmail.com"
+          git add site/import; git commit -qm "Programme: $TITLE"; git pull --rebase -q; git push -q
