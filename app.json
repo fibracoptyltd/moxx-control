@@ -8,7 +8,7 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0c0d13",
     "splash": {
-      "image": "./assets/adaptive-fg.png",
+      "image": "./assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#0c0d13"
     },

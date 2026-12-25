@@ -73,7 +73,7 @@ dialog .btns button.go{background:var(--cy);border-color:var(--cy);color:var(--c
     <img src="logo.png" alt="MOXX">
     <div class="chip" id="chip"><i></i><span id="chipTxt">LIVE</span></div>
   </header>
-  <div class="cover logo" id="cover"><img id="coverImg" src="brand/logo-round.jpg" alt=""></div>
+  <div class="cover logo" id="cover"><img id="coverImg" src="brand/logo-neon.jpg" alt=""></div>
   <div class="now">
     <div class="lbl">NOW PLAYING</div>
     <h1 id="title">MOXX Radio</h1>
@@ -126,7 +126,7 @@ const day=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesbu
 function show(){
   const c=cur;const cov=$('cover'),img=$('coverImg');
   if(c&&c.song){const s=SONGS[c.song]||['Song '+c.song,''];$('title').textContent=s[0];$('sub').textContent=s[1]==='AF'?'Afrikaans':s[1]==='SURF'?'Surf':'English';img.src='covers/'+String(c.song).padStart(2,'0')+'.jpg';img.alt=s[0]+' cover';cov.classList.remove('logo')}
-  else{$('title').textContent=c&&c.id?'MOXX Radio':'MOXX Radio';$('sub').textContent='Live from Jeffreys Bay';img.src='brand/logo-round.jpg';img.alt='';cov.classList.add('logo')}
+  else{$('title').textContent=c&&c.id?'MOXX Radio':'MOXX Radio';$('sub').textContent='Live from Jeffreys Bay';img.src='brand/logo-neon.jpg';img.alt='';cov.classList.add('logo')}
   const h=$('heart');h.disabled=!(c&&c.song);const k=c&&c.song?String(c.song):'';$('hc').textContent=k?(hearts[k]||0):'';h.classList.toggle('on',!!(k&&loved[k+'@'+day()]));
 }
 // Song numbers that are off the playlist and do not play.
