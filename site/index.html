@@ -130,7 +130,10 @@ function show(){
   const h=$('heart');h.disabled=!(c&&c.song);const k=c&&c.song?String(c.song):'';$('hc').textContent=k?(hearts[k]||0):'';h.classList.toggle('on',!!(k&&loved[k+'@'+day()]));
 }
 // Song numbers that are off the playlist and do not play.
-const OFF=[6,16,46];const TOP=Math.max(...Object.keys(SONGS).map(Number));
+const OFF=[6,16,46];let TOP=Math.max(...Object.keys(SONGS).map(Number));
+// The newest song names come from songs.json, the same list the app uses.
+const loadSongs=()=>fetch('songs.json?x='+Date.now()).then(r=>r.json()).then(j=>{for(const x of j.songs)SONGS[x[0]]=[x[1],x[2]];OFF.splice(0,OFF.length,...j.off);TOP=j.songs.length;show()}).catch(()=>{});
+loadSongs();setInterval(loadSongs,600000);
 const after=n=>{do n=n%TOP+1;while(OFF.includes(n));return n};
 function nextUp(list){
   // The station plays in random order, so show what just played instead of guessing what comes next.

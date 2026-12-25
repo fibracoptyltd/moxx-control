@@ -13,7 +13,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { C } from './theme';
 import { Lock } from './Lock';
-import { PLAYING, SONGS } from './songs';
+import { playing, refreshSongs, SONGS } from './songs';
 import { Approval, Listener, Upload, call, deviceCode, listUploads, listeners, register, State, uploadSong } from './api';
 import {
   PANEL_HOME, PANEL_LIBRARY, PANEL_STATS, PLAYER_PAGE, STREAM_URL, Slot, Stats,
@@ -33,7 +33,6 @@ const TABS: { name: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }
   { name: 'More', icon: 'dots-horizontal-circle' },
 ];
 const TOPICS = ['News', 'WhatsApp', 'Adverts', 'Sponsors', 'Songs', 'Ideas'];
-const AF = PLAYING.filter((x) => x[2] === 'AF').length;
 
 export default function App() {
   return (
@@ -159,6 +158,14 @@ function Main({ onLock }: { onLock: () => void }) {
     const t = setInterval(load, 60000);
     return () => clearInterval(t);
   }, [load]);
+
+  // The song names, from the website list. Checked every 2 minutes, so a new song never needs an app update.
+  useEffect(() => {
+    const get = () => refreshSongs().then((changed) => { if (changed) setNow(Date.now()); });
+    get();
+    const t = setInterval(get, 120000);
+    return () => clearInterval(t);
+  }, []);
 
   // Is there a newer version?
   useEffect(() => {
@@ -395,7 +402,7 @@ function MusicPage({ q, onAsk }: { q: Slot[]; onAsk: () => void }) {
   const pages = Math.max(1, Math.ceil(q.length / per));
   return (
     <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-      <Head title="Music" sub={`${PLAYING.length} songs: ${AF} Afrikaans, ${PLAYING.length - AF} English, in random order. Surf Hour every day 06:00 to 07:00. Braaityd Friday and Saturday 18:00 to 19:00.`} />
+      <Head title="Music" sub={`${playing().length} songs: ${playing().filter((x) => x[2] === 'AF').length} Afrikaans, ${playing().filter((x) => x[2] !== 'AF').length} English, plus the boer music. Surf Hour every day 06:00 to 07:00. Braaityd Friday and Saturday 18:00 to 19:00.`} />
       <View style={s.card}>
         <View style={s.between}>
           <Text style={s.label}>RECENTLY PLAYED</Text>

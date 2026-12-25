@@ -79,25 +79,16 @@ jobs:
           python3 - "$NUM" "$TITLE" "$LANG" "$DUR" <<'EOF'
           import json, re, sys
           num, title, lang, dur = int(sys.argv[1]), sys.argv[2], sys.argv[3], int(sys.argv[4] or 0)
-          p = 'src/songs.ts'; s = open(p).read()
-          m = re.search(r'(export const SONGS: Song\[\] = )(\[.*?\]);', s, re.S)
-          songs = json.loads(m.group(2))
-          songs = [x for x in songs if x[0] != num] + [[num, title, lang, dur]]
-          songs.sort(key=lambda x: x[0])
-          s = s[:m.start(2)] + json.dumps(songs, ensure_ascii=False) + s[m.end(2):]
-          open(p, 'w').write(s)
-          p = 'site/index.html'; h = open(p).read()
-          m = re.search(r'(const SONGS=)(\{.*?\});', h, re.S)
-          d = json.loads(m.group(2)); d[str(num)] = [title, lang]
-          h = h[:m.start(2)] + json.dumps(d, ensure_ascii=False) + h[m.end(2):]
-          open(p, 'w').write(h)
+          p = 'site/songs.json'; d = json.load(open(p))
+          d['songs'] = sorted([x for x in d['songs'] if x[0] != num] + [[num, title, lang, dur]], key=lambda x: x[0])
+          open(p, 'w').write('{\n"off": ' + json.dumps(d['off']) + ',\n"ids": ' + json.dumps(d['ids']) + ',\n"songs": [\n' + ',\n'.join(json.dumps(x, ensure_ascii=False) for x in d['songs']) + '\n]\n}\n')
           EOF
           git config user.name "MOXX autopilot"; git config user.email "moxxradio@gmail.com"
-          git add src/songs.ts site/index.html site/covers || true
+          git add site/songs.json site/covers || true
           git commit -m "On air: $(printf %02d $NUM) $TITLE" || exit 0
           git pull --rebase -q && git push -q
-          # pushes made here do not start other workflows by themselves, so start the website and app builds
-          gh workflow run site.yml && gh workflow run android-apk.yml
+          # pushes made here do not start other workflows by themselves, so publish the website. The app reads the song list from there, no new app needed.
+          gh workflow run site.yml
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Start the next check in 3 minutes

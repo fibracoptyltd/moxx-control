@@ -1,8 +1,27 @@
-// The MOXX Radio play order: number, title, language, length in seconds.
+import list from '../site/songs.json';
+
+// The song list lives on the MOXX website (site/songs.json). The app fetches it while it runs, so a new song never
+// needs a new app version. The copy inside the app is only for when there is no internet.
 export type Song = [number, string, 'AF' | 'EN' | 'SURF', number];
-export const SONGS: Song[] = [[1, "Rond en rond", "AF", 204], [2, "Onder neon lig (Remix)", "AF", 202], [3, "Ysterklip", "AF", 185], [4, "Erwe van ons Vaders", "AF", 283], [5, "Keep It Mellow (Original Mix)", "SURF", 229], [6, "Voodoo Surfer (Original Mix)", "SURF", 362], [7, "Winter Light (Anthem Synth Mix)", "SURF", 258], [8, "Tuisland", "AF", 243], [9, "Middernag engine", "AF", 276], [10, "Jeffreys braai", "AF", 192], [11, "SWD Eagles", "EN", 285], [12, "Emerald King (Melodic House Mix)", "SURF", 227], [13, "Horizontal Sun (Funk Rock Mix)", "SURF", 229], [14, "Onder neon lig", "AF", 191], [15, "Ooral oor n braai", "AF", 230], [16, "Waterberg vlam", "AF", 248], [17, "5050 Compromise (Original Mix)", "SURF", 255], [18, "Voodoo Surfer (Funk Stomp Mix)", "SURF", 265], [19, "12 Feet of Glass (Deep Club Mix)", "SURF", 245], [20, "Wolf Windplaas reuse", "AF", 267], [21, "Bok nasie as een", "AF", 190], [22, "Steytlerville draai", "AF", 254], [23, "JBay boom", "AF", 195], [24, "Malibu Neon (Tropical House Mix)", "SURF", 225], [25, "Lava & Gold (Acoustic House Mix)", "SURF", 259], [26, "Keep It Mellow (Chill House Mix)", "SURF", 219], [27, "Die Diva van die dorp", "AF", 212], [28, "Terminale hart", "AF", 269], [29, "Kamer 916", "AF", 190], [30, "Emerald King (Indie Surf Rock Mix)", "SURF", 295], [31, "Fibraco African anthem", "EN", 225], [32, "Falling apart", "EN", 200], [33, "Jeffreysbaai my nou", "AF", 243], [34, "Parabats", "AF", 263], [35, "Wolf Windplaas", "AF", 212], [36, "Do you care enough", "EN", 227], [37, "People of the Bay (Deep Lounge Mix)", "SURF", 263], [38, "Horizontal Sun (Sunset Chill Mix)", "SURF", 261], [39, "Engel se gesig", "AF", 228], [40, "Ons nasie se held", "AF", 200], [41, "Springbokke in ons bloed", "AF", 199], [42, "Gom wat my hou", "AF", 230], [43, "Winter Light (Coastal Pop Mix)", "SURF", 235], [44, "Midnight engine", "EN", 334], [45, "5050 Compromise (Neon Drive Mix)", "SURF", 271], [46, "Silwer Reën", "AF", 224], [47, "Die gevalle magneet", "AF", 175], [48, "Die lyn", "AF", 197], [49, "Horizontal Sun (Piano Anthem Mix)", "SURF", 301], [50, "Emerald King (Heavy Surf Rock Mix)", "SURF", 228], [51, "Lava & Gold (After Dark Mix)", "SURF", 210], [52, "Bosveld vlam", "AF", 222], [53, "Ligpad oor die land", "AF", 238], [54, "Landman", "AF", 261], [55, "12 Feet of Glass (Synth Pop Mix)", "SURF", 248], [56, "Malibu Neon (Indie Pop Mix)", "SURF", 242], [57, "Do you care enough (Afri Country)", "EN", 230], [58, "Voete op die dash", "AF", 237], [59, "SWD Arende", "AF", 248], [60, "Gesig in die verby gaan", "AF", 290], [61, "Parabats vir altyd", "AF", 244], [62, "Emerald King (Slow Blues Mix)", "SURF", 290], [63, "Wolf Wind Farm", "EN", 222], [64, "Diepsee toe", "AF", 248], [65, "Ek Kom Terug", "AF", 281], [66, "Haven't even met", "EN", 257], [67, "Die Son Kom Op", "AF", 218], [68, "Van die Boord tot die Dorp", "AF", 197], [69, "Die laaste draai", "AF", 255]];
-// Station ID lengths in seconds (ID 1, ID 2).
-export const IDS = [7, 11, 283, 248]; // Station ID 1, Station ID 2, Surf Hour intro, Braaityd intro
+export const SONG_LIST = 'https://fibracoptyltd.github.io/moxx-control/songs.json';
+export const SONGS: Song[] = [...(list.songs as Song[])];
+export const IDS: number[] = [...list.ids]; // seconds: Station ID 1, Station ID 2, Surf Hour intro, Braaityd intro
 // Song numbers that are off the Main playlist. Their files are kept on the station, but they do not play.
-export const OFF = [6, 16, 46];
-export const PLAYING = SONGS.filter((x) => !OFF.includes(x[0]));
+export const OFF: number[] = [...list.off];
+export const playing = () => SONGS.filter((x) => !OFF.includes(x[0]));
+
+/** Fetch the newest list. True when something changed. A bad or missing answer leaves the list as it is. */
+export async function refreshSongs(): Promise<boolean> {
+  try {
+    const r = await fetch(`${SONG_LIST}?x=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return false;
+    const j = await r.json();
+    const good = Array.isArray(j?.songs) && j.songs.length > 0 && Array.isArray(j.off) && Array.isArray(j.ids)
+      && j.songs.every((x: any, i: number) => Array.isArray(x) && x[0] === i + 1 && typeof x[1] === 'string' && typeof x[3] === 'number');
+    if (!good || JSON.stringify([j.songs, j.off, j.ids]) === JSON.stringify([SONGS, OFF, IDS])) return false;
+    SONGS.splice(0, SONGS.length, ...j.songs);
+    OFF.splice(0, OFF.length, ...j.off);
+    IDS.splice(0, IDS.length, ...j.ids);
+    return true;
+  } catch { return false; }
+}
