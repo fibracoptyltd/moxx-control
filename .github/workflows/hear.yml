@@ -1,0 +1,24 @@
+name: Write down what is said in a sound file
+on:
+  workflow_dispatch:
+    inputs:
+      name: { required: true }
+      lang: { required: true }
+permissions: { contents: read }
+jobs:
+  hear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - env: { NAME: '${{ inputs.name }}', LNG: '${{ inputs.lang }}' }
+        run: |
+          [[ "$NAME" =~ ^[a-z0-9-]+$ && "$LNG" =~ ^[a-z]{2}$ ]] || exit 1
+          pip install -q faster-whisper
+          python3 - <<'P'
+          import os
+          from faster_whisper import WhisperModel
+          m = WhisperModel('small', device='cpu', compute_type='int8')
+          s, i = m.transcribe(f"site/import/{os.environ['NAME']}.mp3", language=os.environ['LNG'])
+          for x in s: print(f"HEARD {x.start:.0f} {x.text}", flush=True)
+          P
