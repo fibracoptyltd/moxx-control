@@ -4,6 +4,7 @@ on:
     inputs:
       name: { required: true }
       lang: { required: true }
+      words_until: { required: false, default: '0', description: 'show each word with its time up to this second' }
 permissions: { contents: read }
 jobs:
   hear:
@@ -11,7 +12,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - env: { NAME: '${{ inputs.name }}', LNG: '${{ inputs.lang }}' }
+      - env: { NAME: '${{ inputs.name }}', LNG: '${{ inputs.lang }}', WU: '${{ inputs.words_until }}' }
         run: |
           [[ "$NAME" =~ ^[a-z0-9-]+$ && "$LNG" =~ ^[a-z]{2}$ ]] || exit 1
           pip install -q faster-whisper numpy
@@ -21,6 +22,10 @@ jobs:
           import os, numpy as np
           from faster_whisper import WhisperModel
           m = WhisperModel('small', device='cpu', compute_type='int8')
-          s, i = m.transcribe(np.fromfile('a.raw', dtype=np.float32), language=os.environ['LNG'])
-          for x in s: print(f"HEARD {x.start:.0f} {x.text}", flush=True)
+          s, i = m.transcribe(np.fromfile('a.raw', dtype=np.float32), language=os.environ['LNG'], word_timestamps=True)
+          wu = float(os.environ.get('WU') or 0)
+          for x in s:
+              if wu and x.start > wu: break
+              print(f"HEARD {x.start:.0f} {x.text}", flush=True)
+              if wu: print('WORDS', ' '.join(f"{w.word.strip()}@{w.start:.2f}-{w.end:.2f}" for w in x.words), flush=True)
           P
