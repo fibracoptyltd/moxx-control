@@ -34,6 +34,21 @@ def score(lp, ref):
     t = ids(ref)
     if not t: return None
     return float(torch.nn.functional.ctc_loss(lp[:, None], torch.tensor([t]), [lp.shape[0]], [len(t)], blank=BL, reduction='sum', zero_infinity=True)) / len(t)
+if sys.argv[1] == 'voices':  # one sample of every voice that can speak Afrikaans, scored against the dictionary
+    import time
+    os.makedirs('out', exist_ok=True); S = "Kouga Munisipaliteit berig dat die strand vandag besig is. Môre waai die wind uit die suidooste, met 'n kans op reën."; P = 'kəuxamynisipalitəitbərəxdatdistrantfandaxbiəsəxəsmɔrəvɑːidivəntœytdisœytuəstəmɛtəkɑːnsɔpriən'
+    r = urllib.request.Request('https://ahbcixfknqgqvmauhnyo.supabase.co/functions/v1/moxx-say-lab', data=json.dumps({'oidc': token(), 'list': True}).encode(), headers={'Content-Type': 'application/json'})
+    vs = json.load(urllib.request.urlopen(r)); print(len(vs)); out = []
+    for v in vs:
+        f = 'out/' + v['name'].replace(':', '_') + '.mp3'
+        for t in range(3):
+            try: a = speak([S], v['name'], f); break
+            except Exception as e: err = str(e) + (e.read().decode()[:150] if hasattr(e, 'read') else ''); a = None; time.sleep(4 * t + 1)
+        if a is None or len(a) < 8000: v['error'] = err if a is None else 'silent'; out.append(v); print(v); continue
+        x = fe(a.copy(), sampling_rate=16000, return_tensors='pt').input_values
+        with torch.no_grad(): lp = net(x).logits[0].log_softmax(-1)
+        v['score'] = round(score(lp, P) + float(lp.max(-1).values.sum()) / len(ids(P)), 2); v['sec'] = round(len(a) / 16000, 1); out.append(v); print(v, flush=True)
+    json.dump(out, open('out/result.json', 'w'), ensure_ascii=False, indent=0); sys.exit()
 L = json.load(open(f'supabase/lab/{sys.argv[1]}.json')); os.makedirs('out', exist_ok=True); res = []
 def run(batch, voice, n):
     a = speak([b['t'] for b in batch], voice, f'out/{voice}-{n}.mp3'); segs = split(a)
