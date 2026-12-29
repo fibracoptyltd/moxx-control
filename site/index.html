@@ -152,7 +152,12 @@ async function loadHearts(){const h=await call('hearts');if(h){hearts=h;show()}}
 $('heart').onclick=async()=>{if(!cur||!cur.song)return;const k=String(cur.song),key=k+'@'+day();if(loved[key])return;loved[key]=1;try{localStorage.setItem('moxxLoved',JSON.stringify(loved))}catch(e){}hearts[k]=(hearts[k]||0)+1;show();const r=await call('heart',{song:cur.song});if(r&&r.count){hearts[k]=r.count;show()}};
 const aud=$('aud');let playing=false;
 const icon=on=>$('pIcon').innerHTML=on?'<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/>':'<path d="M8 5v14l11-7z" fill="currentColor"/>';
-$('play').onclick=()=>{if(playing){aud.pause();aud.removeAttribute('src');aud.load();playing=false;icon(false);$('play').setAttribute('aria-label','Play MOXX Radio');return}aud.src=STREAM+'?t='+Date.now();aud.play().then(()=>{playing=true;icon(true);$('play').setAttribute('aria-label','Stop')}).catch(()=>{playing=false;icon(false)})};
+// If the stream drops while someone is listening, connect again by itself.
+let again=0,tries=0;const back=ms=>{if(!playing)return;clearTimeout(again);again=setTimeout(()=>{if(!playing)return;aud.src=STREAM+'?t='+Date.now();aud.play().catch(()=>back(5000))},ms)};
+aud.addEventListener('playing',()=>{tries=0;clearTimeout(again)});
+for(const e of ['error','ended'])aud.addEventListener(e,()=>back(Math.min(10000,500+2000*tries++)));
+for(const e of ['stalled','waiting'])aud.addEventListener(e,()=>back(12000));
+$('play').onclick=()=>{if(playing){playing=false;clearTimeout(again);aud.pause();aud.removeAttribute('src');aud.load();icon(false);$('play').setAttribute('aria-label','Play MOXX Radio');return}aud.src=STREAM+'?t='+Date.now();aud.play().then(()=>{playing=true;icon(true);$('play').setAttribute('aria-label','Stop')}).catch(()=>{playing=false;icon(false)})};
 const FORMS={
   comment:['Comment on this song','Tell us what you think of the song playing now.','Your comment',true],
   shoutout:['Send a shoutout','Birthdays, anniversaries, greetings to friends. We read the best ones on air.','Who is it for, and what must we say?',true],

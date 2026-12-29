@@ -56,6 +56,7 @@ function RadioProvider({ children }: { children: React.ReactNode }) {
     if (on) {
       player.pause();
       try { player.setActiveForLockScreen(false); } catch { /* not active */ }
+      try { player.replace(null); } catch { /* stopped anyway */ } // let go of the station, so it does not see a phone that stopped listening
       setOn(false);
       return;
     }
