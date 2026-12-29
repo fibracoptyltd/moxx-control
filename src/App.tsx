@@ -553,7 +553,7 @@ function AudiencePage({ st, data }: { st: Stats | null; data: State | null }) {
         <Text style={s.label}>TOP SONGS BY HEARTS</Text>
         {(data?.top ?? []).slice(0, 5).map((t, i) => (
           <View key={t.song} style={s.between}>
-            <Text style={s.body} numberOfLines={1}>{i + 1}. {SONGS[t.song - 1]?.[1] ?? `Song ${t.song}`}</Text>
+            <Text style={s.body} numberOfLines={1}>{i + 1}. {SONGS[t.song - 1]?.[1] ?? t.name ?? `Song ${t.song}`}</Text>
             <Text style={[s.small, { color: C.or }]}>{t.hearts} ♥</Text>
           </View>
         ))}
