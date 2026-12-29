@@ -120,12 +120,15 @@ const $=i=>document.getElementById(i);
 const ref=(new URLSearchParams(location.search).get('from')||'').replace(/[^a-z0-9_-]/gi,'').slice(0,30);
 let vid='';try{vid=localStorage.getItem('moxxVid')||'';if(!vid){vid=crypto.getRandomValues(new Uint32Array(4)).join('-');localStorage.setItem('moxxVid',vid)}}catch(e){vid='v-'+Math.random().toString(36).slice(2)+Date.now()}
 const call=(action,data={})=>fetch(DB+'/rest/v1/rpc/moxx_listen',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_visitor:vid,p_action:action,p_data:data})}).then(r=>r.ok?r.json():null).catch(()=>null);
-const parse=t=>{const id=/Station ID (\d)/i.exec(t);if(id)return{id:+id[1],song:0};const s=/MOXX\s*-\s*(\d{2})\b/i.exec(t);return s?{id:0,song:+s[1]}:null};
+const parse=t=>{const id=/Station ID (\d)/i.exec(t);if(id)return{id:+id[1],song:0};const s=/MOXX\s*-\s*(\d{2})\b/i.exec(t);if(s)return{id:0,song:+s[1]};
+  // Diamant 4's boeremusiek counts as songs 401 to 499, so it can also get hearts and comments.
+  const d=/^Diamant 4\s*-\s*(\d{2})\s+(.+)$/i.exec(t);if(d){const n=400+ +d[1];SONGS[n]=[d[2].replace(/ Radio Edit$/i,''),'BOER'];return{id:0,song:n}}return null};
+const kindOf=k=>k==='AF'?'Afrikaans':k==='SURF'?'Surf':k==='BOER'?'Diamant 4':'English';
 let cur=null,hearts={},loved={};try{loved=JSON.parse(localStorage.getItem('moxxLoved')||'{}')}catch(e){}
 const day=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'});
 function show(){
   const c=cur;const cov=$('cover'),img=$('coverImg');
-  if(c&&c.song){const s=SONGS[c.song]||['Song '+c.song,''];$('title').textContent=s[0];$('sub').textContent=s[1]==='AF'?'Afrikaans':s[1]==='SURF'?'Surf':'English';img.src='covers/'+String(c.song).padStart(2,'0')+'.jpg';img.alt=s[0]+' cover';cov.classList.remove('logo')}
+  if(c&&c.song){const s=SONGS[c.song]||['Song '+c.song,''];$('title').textContent=s[0];$('sub').textContent=kindOf(s[1]);const own=c.song<400;img.src=own?'covers/'+String(c.song).padStart(2,'0')+'.jpg':'brand/logo-neon.jpg';img.alt=own?s[0]+' cover':'';cov.classList.toggle('logo',!own)}
   else{$('title').textContent=c&&c.id?'MOXX Radio':'MOXX Radio';$('sub').textContent='Live from Jeffreys Bay';img.src='brand/logo-neon.jpg';img.alt='';cov.classList.add('logo')}
   const h=$('heart');h.disabled=!(c&&c.song);const k=c&&c.song?String(c.song):'';$('hc').textContent=k?(hearts[k]||0):'';h.classList.toggle('on',!!(k&&loved[k+'@'+day()]));
 }
@@ -145,7 +148,7 @@ async function pull(){
     $('chip').classList.toggle('off',!j.onAir);$('chipTxt').textContent=j.onAir?'LIVE':'OFF AIR';
     const top=j.played&&j.played[0];const p=top?parse(top.title):null;const changed=!cur||!p||p.song!==cur.song||p.id!==cur.id;cur=p;
     if(changed)show();
-    const nx=nextUp(j.played||[]);$('next').innerHTML='';for(const n of nx){const d=document.createElement('div');d.className='it';const a=document.createElement('span'),b=document.createElement('span');if(n){const s=SONGS[n]||['Song '+n,''];a.textContent=s[0];b.textContent=s[1]==='AF'?'Afrikaans':s[1]==='SURF'?'Surf':'English'}else{a.textContent='MOXX Radio station ID';b.textContent=''}d.append(a,b);$('next').append(d)}
+    const nx=nextUp(j.played||[]);$('next').innerHTML='';for(const n of nx){const d=document.createElement('div');d.className='it';const a=document.createElement('span'),b=document.createElement('span');if(n){const s=SONGS[n]||['Song '+n,''];a.textContent=s[0];b.textContent=kindOf(s[1])}else{a.textContent='MOXX Radio station ID';b.textContent=''}d.append(a,b);$('next').append(d)}
   }catch(e){$('chipTxt').textContent='LIVE';}
 }
 async function loadHearts(){const h=await call('hearts');if(h){hearts=h;show()}}
