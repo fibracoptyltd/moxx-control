@@ -19,12 +19,13 @@ const HOST = 'https://pstnet3.shoutcastnet.com';
 const BASE = `${HOST}/audio/`;
 const PORT = '10360';
 const USERS = ['10360', 'moxxradio@gmail.com'];
+const CHRISTMAS = [70, 71, 72, 73, 74]; // only for December
 const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, apikey, authorization' };
 const j = (o: unknown, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const dec = (x: string) => x.replace(/&amp;/g, '&').replace(/&#039;|&#39;/g, "'").replace(/&quot;/g, '"');
-const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '');
 
 class Session {
   jar = new Map<string, string>();
@@ -106,6 +107,8 @@ Deno.serve(async (req) => {
     const l = await (await fetch('https://raw.githubusercontent.com/fibracoptyltd/moxx-control/main/site/songs.json')).json();
     songs = l.songs.filter((x: [number, string]) => !l.off.includes(x[0]));
   }
+  const december = new Date().getUTCMonth() === 11;
+  songs = songs.filter((x) => december || !CHRISTMAS.includes(Number(x[0])));
   const s = await login();
   if (!s) return j({ database: up ? 'ok' : 'down', error: 'The station panel did not let the reset in.' }, 502);
   let lib = await library(s);
