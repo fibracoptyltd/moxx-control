@@ -116,3 +116,15 @@ export async function listeners(): Promise<Listener[]> {
   if (!r.ok) throw new Error(`server ${r.status}`);
   return ((await r.json()) as { listeners: Listener[] }).listeners ?? [];
 }
+
+/** Put the whole song list back on the station. Works even when the database hangs. */
+export async function resetStation(): Promise<string> {
+  const r = await fetch(`${URL}/functions/v1/moxx-rescue`, {
+    method: 'POST',
+    headers: { apikey: KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'button', token: await deviceToken() }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `server ${r.status}`);
+  return j.message || 'Done.';
+}

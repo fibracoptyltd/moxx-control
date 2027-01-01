@@ -14,7 +14,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import { C } from './theme';
 import { Lock } from './Lock';
 import { playing, refreshSongs, SONGS } from './songs';
-import { Approval, Listener, Upload, call, deviceCode, listUploads, listeners, register, State, uploadSong } from './api';
+import { Approval, Listener, Upload, call, deviceCode, listUploads, listeners, register, resetStation, State, uploadSong } from './api';
 import {
   PANEL_HOME, PANEL_LIBRARY, PANEL_STATS, PLAYER_PAGE, STREAM_URL, Slot, Stats,
   Play, clock, langOf, mmss, nameOf, played, stats, toSlots,
@@ -358,11 +358,30 @@ function HomePage({ st, q, now, live, recent }: { st: Stats | null; q: Slot[]; n
           onPress={toggle}
         />
       </View>
+      <ResetButton />
       <DayLog recent={recent} />
       <View style={s.tiles}>
         <View style={s.tile}><Text style={s.big}>{st?.now ?? '-'}</Text><Text style={s.small}>Listening now</Text></View>
         <View style={s.tile}><Text style={s.big}>{st?.peak ?? '-'}</Text><Text style={s.small}>Peak</Text></View>
       </View>
+    </View>
+  );
+}
+
+// One song repeating, or the station stuck: switches the whole song list back on. Never stops the station.
+function ResetButton() {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const go = async () => {
+    if (busy) return;
+    setBusy(true); setNote('This takes up to a minute.');
+    try { setNote(await resetStation()); } catch (e) { setNote(`Reset did not work: ${e instanceof Error ? e.message : 'no connection'}`); }
+    setBusy(false);
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <Btn icon="restart" label={busy ? 'Resetting...' : 'Reset station'} onPress={go} />
+      {note ? <Text style={s.small}>{note}</Text> : null}
     </View>
   );
 }
