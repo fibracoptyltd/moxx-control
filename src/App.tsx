@@ -170,10 +170,16 @@ function Main({ onLock }: { onLock: () => void }) {
 
   // Is there a newer version?
   useEffect(() => {
-    fetch(`${UPDATE_LIST}?x=${Date.now()}`, { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((m) => { if (Number(m.version) > BUILD) setNewer(String(m.version)); })
-      .catch(() => undefined);
+    const look = () => {
+      fetch(`${UPDATE_LIST}?x=${Date.now()}`, { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((m) => { if (Number(m.version) > BUILD) setNewer(String(m.version)); })
+        .catch(() => undefined);
+    };
+    look();
+    // Also every time the app comes back on screen, because it can stay open for days.
+    const sub = AppState.addEventListener('change', (a) => { if (a === 'active') look(); });
+    return () => sub.remove();
   }, []);
 
   // What played recently, newest first. The station plays in random order, so there is no 'next'.
