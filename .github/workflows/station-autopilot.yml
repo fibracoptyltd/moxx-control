@@ -36,7 +36,7 @@ jobs:
         continue-on-error: true
         run: |
           T=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=moxx-panel" | jq -r .value)
-          jq -n --arg k "$T" --argjson dry "$([ "${{ inputs.dry }}" = "true" ] && echo true || echo false)" --slurpfile s site/songs.json '{oidc:$k,action:"rescue",dry:$dry,numbers:([$s[0].songs[][0]] - $s[0].off)}' > rescue.json
+          jq -n --arg k "$T" --argjson dry "$([ "${{ inputs.dry }}" = "true" ] && echo true || echo false)" --slurpfile s site/songs.json '{oidc:$k,action:"rescue",dry:$dry,songs:[$s[0] as $d | $d.songs[] | select(.[0] as $n | $d.off | index($n) | not) | .[0:2]]}' > rescue.json
           curl -sS -m 90 -X POST "${FN%moxx-panel}moxx-rescue" -H 'Content-Type: application/json' -d @rescue.json; rm -f rescue.json
       - name: Next song
         id: next
