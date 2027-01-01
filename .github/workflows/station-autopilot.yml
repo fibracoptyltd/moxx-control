@@ -9,6 +9,10 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      dry:
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -27,6 +31,13 @@ jobs:
       FN: https://ahbcixfknqgqvmauhnyo.supabase.co/functions/v1/moxx-panel
     steps:
       - uses: actions/checkout@v4
+      - name: Backup for the song picker
+        # If the database that picks the songs hangs, this switches the whole song list back on, so one song can not repeat all day.
+        continue-on-error: true
+        run: |
+          T=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=moxx-panel" | jq -r .value)
+          jq -n --arg k "$T" --argjson dry "$([ "${{ inputs.dry }}" = "true" ] && echo true || echo false)" --slurpfile s site/songs.json '{oidc:$k,action:"rescue",dry:$dry,numbers:([$s[0].songs[][0]] - $s[0].off)}' > rescue.json
+          curl -sS -m 90 -X POST "${FN%moxx-panel}moxx-rescue" -H 'Content-Type: application/json' -d @rescue.json; rm -f rescue.json
       - name: Next song
         id: next
         run: |
